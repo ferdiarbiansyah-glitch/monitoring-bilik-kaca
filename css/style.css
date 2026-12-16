@@ -1,0 +1,57 @@
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+
+/* Pengaturan Khusus Tampilan Cetak (Print / PDF) */
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm 14mm;
+    }
+    html,
+    body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+    }
+    #app-shell,
+    #print-modal,
+    #marker-modal,
+    #toast-container {
+        display: none !important;
+    }
+    #print-report-container {
+        display: block !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+    }
+    .print-chart-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    .print-page-break {
+        break-before: page;
+        page-break-before: always;
+    }
+}

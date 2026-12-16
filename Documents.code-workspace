@@ -1,0 +1,19 @@
+{
+    "folders": [
+		{
+			"path": "C:/Users/Ferdi Arbiansyah/Documents"
+		},
+		{
+			"path": "C:/C++"
+		},
+		{
+			"path": "C:/cpp"
+		}
+	],
+    "settings": {
+        "files.associations": {
+            "fstream": "cpp"
+        },
+        "liveServer.settings.multiRootWorkspaceName": "Documents"
+    }
+}
