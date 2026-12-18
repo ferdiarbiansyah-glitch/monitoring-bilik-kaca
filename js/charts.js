@@ -1,711 +1,281 @@
-// ==========================================
-// INISIALISASI GRAFIK CHART.JS & CETAK LAPORAN PDF
-// ==========================================
-function buildLineChartOptions(unitLabel, isForPrint = false) {
-    return {
-        responsive: !isForPrint,
-        maintainAspectRatio: false,
-        animation: isForPrint ? false : { duration: 180 },
-        interaction: {
-            mode: "index",
-            intersect: false
-        },
-        plugins: {
-            legend: {
-                display: isForPrint,
-                position: "top",
-                align: "start",
-                labels: {
-                    usePointStyle: true,
-                    pointStyle: "line",
-                    boxWidth: 20,
-                    padding: 14,
-                    color: "#1E293B",
-                    font: {
-                        family: "'Inter', sans-serif",
-                        size: 11,
-                        weight: "600"
-                    }
-                }
-            },
-            tooltip: {
-                backgroundColor: "#0F172A",
-                titleColor: "#F8FAFC",
-                bodyColor: "#E2E8F0",
-                padding: 10,
-                cornerRadius: 6,
-                usePointStyle: true,
-                titleFont: {
-                    family: "'JetBrains Mono', monospace",
-                    size: 11
-                },
-                bodyFont: {
-                    family: "'JetBrains Mono', monospace",
-                    size: 11
-                },
-                callbacks: {
-                    label: (ctx) => ` ${ctx.dataset.label}: ${Number(ctx.parsed.y).toLocaleString("id-ID")} ${unitLabel}`
-                }
-            }
-        },
-        scales: {
-            x: {
-                ticks: {
-                    color: isForPrint ? "#475569" : "#94A3B8",
-                    maxTicksLimit: isForPrint ? 10 : 7,
-                    font: {
-                        family: "'Inter', sans-serif",
-                        size: 10
-                    }
-                },
-                grid: {
-                    display: isForPrint,
-                    color: "#F1F5F9"
-                },
-                border: {
-                    color: "#CBD5E1"
-                }
-            },
-            y: {
-                ticks: {
-                    color: isForPrint ? "#475569" : "#94A3B8",
-                    font: {
-                        family: "'Inter', sans-serif",
-                        size: 10
-                    }
-                },
-                grid: {
-                    color: "#E2E8F0"
-                },
-                border: {
-                    display: false
-                }
-            }
-        },
-        elements: {
-            point: {
-                radius: 0,
-                hoverRadius: 4,
-                hitRadius: 10,
-                borderWidth: 0
-            },
-            line: {
-                tension: 0.35,
-                fill: false
-            }
-        }
-    };
-}
+/* ==========================================================
+   GRAFIK REAL-TIME (CHART.JS) & LAPORAN CETAK A4
+   ========================================================== */
 
-function buildMiniDonutOptions() {
-    return {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: "68%",
-        plugins: {
-            legend: { display: false },
-            tooltip: { enabled: false }
-        }
-    };
-}
+let donutChart1 = null;
+let donutChart2 = null;
+let tempChart = null;
+let luxChart = null;
+let irChart = null;
 
-function initCharts() {
-    if (typeof Chart === "undefined") return;
-
-    chartDonut1 = new Chart(document.getElementById("chartDonut1").getContext("2d"), {
+function createDonutChart(canvasId, colorHex) {
+    const canvas = document.getElementById(canvasId);
+    const ctx = canvas ? canvas.getContext("2d") : null;
+    if (!ctx) return null;
+    return new Chart(ctx, {
         type: "doughnut",
         data: {
-            labels: ["Blokir IR", "IR Lolos"],
             datasets: [{
-                data: [23.2, 76.8],
-                backgroundColor: ["#BE123C", "#F1F5F9"],
+                data: [0, 100],
+                backgroundColor: [colorHex, "#f1f5f9"],
                 borderWidth: 0
-            }]
-        },
-        options: buildMiniDonutOptions()
-    });
-
-    chartDonut2 = new Chart(document.getElementById("chartDonut2").getContext("2d"), {
-        type: "doughnut",
-        data: {
-            labels: ["Blokir IR", "IR Lolos"],
-            datasets: [{
-                data: [79.2, 20.8],
-                backgroundColor: ["#0F766E", "#F1F5F9"],
-                borderWidth: 0
-            }]
-        },
-        options: buildMiniDonutOptions()
-    });
-
-    chartTemp = new Chart(document.getElementById("chartTemp").getContext("2d"), {
-        type: "line",
-        data: {
-            labels: [],
-            datasets: [{
-                label: `Dalam B1 (${APP_SETTINGS.specimen1})`,
-                data: [],
-                borderColor: "#BE123C",
-                borderWidth: 2,
-                fill: false
-            }, {
-                label: `Dalam B2 (${APP_SETTINGS.specimen2})`,
-                data: [],
-                borderColor: "#0F766E",
-                borderWidth: 2,
-                fill: false
-            }, {
-                label: "Luar Bilik 1",
-                data: [],
-                borderColor: "#64748B",
-                borderDash: [5, 4],
-                borderWidth: 1.6,
-                fill: false
-            }, {
-                label: "Luar Bilik 2",
-                data: [],
-                borderColor: "#6366F1",
-                borderDash: [2, 3],
-                borderWidth: 1.6,
-                fill: false
-            }]
-        },
-        options: buildLineChartOptions("°C", false)
-    });
-
-    chartLux = new Chart(document.getElementById("chartLux").getContext("2d"), {
-        type: "line",
-        data: {
-            labels: [],
-            datasets: [{
-                label: `Dalam B1 (${APP_SETTINGS.specimen1})`,
-                data: [],
-                borderColor: "#D97706",
-                borderWidth: 2,
-                fill: false
-            }, {
-                label: `Dalam B2 (${APP_SETTINGS.specimen2})`,
-                data: [],
-                borderColor: "#0284C7",
-                borderWidth: 2,
-                fill: false
-            }, {
-                label: "Luar Bilik 1",
-                data: [],
-                borderColor: "#64748B",
-                borderDash: [5, 4],
-                borderWidth: 1.6,
-                fill: false
-            }, {
-                label: "Luar Bilik 2",
-                data: [],
-                borderColor: "#6366F1",
-                borderDash: [2, 3],
-                borderWidth: 1.6,
-                fill: false
-            }]
-        },
-        options: buildLineChartOptions("lx", false)
-    });
-
-    chartIR = new Chart(document.getElementById("chartIR").getContext("2d"), {
-        type: "line",
-        data: {
-            labels: [],
-            datasets: [{
-                label: `Dalam B1 (${APP_SETTINGS.specimen1})`,
-                data: [],
-                borderColor: "#EA580C",
-                borderWidth: 2,
-                fill: false
-            }, {
-                label: `Dalam B2 (${APP_SETTINGS.specimen2})`,
-                data: [],
-                borderColor: "#0891B2",
-                borderWidth: 2,
-                fill: false
-            }, {
-                label: "Luar Bilik 1",
-                data: [],
-                borderColor: "#64748B",
-                borderDash: [5, 4],
-                borderWidth: 1.6,
-                fill: false
-            }, {
-                label: "Luar Bilik 2",
-                data: [],
-                borderColor: "#6366F1",
-                borderDash: [2, 3],
-                borderWidth: 1.6,
-                fill: false
-            }]
-        },
-        options: buildLineChartOptions("counts", false)
-    });
-
-    chartAnalytics = new Chart(document.getElementById("chartAnalytics").getContext("2d"), {
-        type: "bar",
-        data: {
-            labels: ["Luar Bilik 1", "Dalam Bilik 1", "Luar Bilik 2", "Dalam Bilik 2"],
-            datasets: [{
-                label: "Minimum (°C)",
-                data: [0, 0, 0, 0],
-                backgroundColor: "#94A3B8",
-                borderRadius: 4
-            }, {
-                label: "Rata-Rata (°C)",
-                data: [0, 0, 0, 0],
-                backgroundColor: "#1D4ED8",
-                borderRadius: 4
-            }, {
-                label: "Maksimum (°C)",
-                data: [0, 0, 0, 0],
-                backgroundColor: "#BE123C",
-                borderRadius: 4
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: "top",
-                    labels: {
-                        usePointStyle: true,
-                        boxWidth: 8,
-                        font: { size: 11, weight: "500" }
-                    }
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: false,
-                    ticks: {
-                        callback: (v) => v + " °C",
-                        font: { size: 10 }
-                    },
-                    grid: { color: "#F1F5F9" }
-                },
-                x: {
-                    grid: { display: false },
-                    ticks: { font: { size: 11, weight: "500" } }
-                }
-            }
+            maintainAspectRatio: true,
+            cutout: "74%",
+            animation: { duration: 250 },
+            plugins: { legend: { display: false }, tooltip: { enabled: false } }
         }
     });
+}
+
+function initCharts() {
+    donutChart1 = createDonutChart("donut-k1", "#dc2626");
+    donutChart2 = createDonutChart("donut-k2", "#2563eb");
+
+    const commonLineOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        animation: false,
+        plugins: {
+            legend: {
+                position: "bottom",
+                labels: { boxWidth: 10, font: { size: 10, family: "Inter" }, usePointStyle: true }
+            }
+        },
+        scales: {
+            x: {
+                grid: { display: false },
+                ticks: { maxTicksLimit: 6, font: { size: 10, family: "JetBrains Mono" }, color: "#64748b" }
+            },
+            y: {
+                grid: { color: "#f1f5f9" },
+                ticks: { font: { size: 10, family: "JetBrains Mono" }, color: "#64748b" }
+            }
+        }
+    };
+
+    const tempCanvas = document.getElementById("chart-temp");
+    const tempCtx = tempCanvas ? tempCanvas.getContext("2d") : null;
+    if (tempCtx) {
+        tempChart = new Chart(tempCtx, {
+            type: "line",
+            data: {
+                labels: [],
+                datasets: [
+                    { label: "T Luar (°C)", data: [], borderColor: "#64748b", borderDash: [4, 3], borderWidth: 1.5, pointRadius: 0, tension: 0.25, yAxisID: "y" },
+                    { label: "T Bilik 1 (°C)", data: [], borderColor: "#dc2626", borderWidth: 2, pointRadius: 0, tension: 0.25, yAxisID: "y" },
+                    { label: "T Bilik 2 (°C)", data: [], borderColor: "#2563eb", borderWidth: 2, pointRadius: 0, tension: 0.25, yAxisID: "y" },
+                    { label: "Sudut Datang θ (°)", data: [], borderColor: "#d97706", borderDash: [2, 2], borderWidth: 1.5, pointRadius: 0, tension: 0.25, yAxisID: "y1" }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: "index", intersect: false },
+                animation: false,
+                plugins: commonLineOptions.plugins,
+                scales: {
+                    x: commonLineOptions.scales.x,
+                    y: commonLineOptions.scales.y,
+                    y1: {
+                        type: "linear",
+                        display: true,
+                        position: "right",
+                        min: 0,
+                        max: 180,
+                        grid: { drawOnChartArea: false },
+                        ticks: { font: { size: 9, family: "JetBrains Mono" }, color: "#d97706" }
+                    }
+                }
+            }
+        });
+    }
+
+    const luxCanvas = document.getElementById("chart-lux");
+    const luxCtx = luxCanvas ? luxCanvas.getContext("2d") : null;
+    if (luxCtx) {
+        luxChart = new Chart(luxCtx, {
+            type: "line",
+            data: {
+                labels: [],
+                datasets: [
+                    { label: "Lux Luar", data: [], borderColor: "#94a3b8", borderDash: [4, 3], borderWidth: 1.5, pointRadius: 0, tension: 0.25 },
+                    { label: "Lux Bilik 1", data: [], borderColor: "#ea580c", borderWidth: 2, pointRadius: 0, tension: 0.25 },
+                    { label: "Lux Bilik 2", data: [], borderColor: "#0891b2", borderWidth: 2, pointRadius: 0, tension: 0.25 }
+                ]
+            },
+            options: commonLineOptions
+        });
+    }
+
+    const irCanvas = document.getElementById("chart-ir");
+    const irCtx = irCanvas ? irCanvas.getContext("2d") : null;
+    if (irCtx) {
+        irChart = new Chart(irCtx, {
+            type: "line",
+            data: {
+                labels: [],
+                datasets: [
+                    { label: "IR Luar", data: [], borderColor: "#94a3b8", borderDash: [4, 3], borderWidth: 1.5, pointRadius: 0, tension: 0.25 },
+                    { label: "IR Bilik 1", data: [], borderColor: "#e11d48", borderWidth: 2, pointRadius: 0, tension: 0.25 },
+                    { label: "IR Bilik 2", data: [], borderColor: "#4f46e5", borderWidth: 2, pointRadius: 0, tension: 0.25 }
+                ]
+            },
+            options: commonLineOptions
+        });
+    }
+
+    refreshDashboardCharts();
+}
+
+function updateDonutBlockIR(irBlockPct1, irBlockPct2) {
+    if (donutChart1) {
+        donutChart1.data.datasets[0].data = [irBlockPct1, Math.max(0, 100 - irBlockPct1)];
+        donutChart1.update("none");
+    }
+    if (donutChart2) {
+        donutChart2.data.datasets[0].data = [irBlockPct2, Math.max(0, 100 - irBlockPct2)];
+        donutChart2.update("none");
+    }
 }
 
 function refreshDashboardCharts() {
-    if (!chartTemp || !chartLux || !chartIR) return;
-    const mode = document.getElementById("dash-chart-window").value;
-    const nowMs = Date.now();
-    let subset = historyRecords;
+    const slice = historyRecords.slice(-APP_SETTINGS.maxPoints);
+    const labels = slice.map((r) => r.time);
 
-    if (mode === "latest") {
-        subset = historyRecords.slice(-APP_SETTINGS.maxPoints);
-    } else if (mode === "5") {
-        subset = historyRecords.filter(r => (nowMs - r.tsMs) <= 5 * 60 * 1000);
-    } else if (mode === "30") {
-        subset = historyRecords.filter(r => (nowMs - r.tsMs) <= 30 * 60 * 1000);
+    if (tempChart) {
+        tempChart.data.labels = labels;
+        tempChart.data.datasets[0].data = slice.map((r) => (r.th1 ? r.th1.tLuar : r.k1.t_out));
+        tempChart.data.datasets[1].data = slice.map((r) => (r.th1 ? r.th1.tDalam : r.k1.t_in));
+        tempChart.data.datasets[2].data = slice.map((r) => (r.th2 ? r.th2.tDalam : r.k2.t_in));
+        tempChart.data.datasets[3].data = slice.map((r) => (r.solar ? r.solar.incidenceAngle : 0));
+        tempChart.update("none");
     }
 
-    const labels = subset.map(r => r.time);
+    if (luxChart) {
+        luxChart.data.labels = labels;
+        luxChart.data.datasets[0].data = slice.map((r) => r.k1.lux_out);
+        luxChart.data.datasets[1].data = slice.map((r) => r.k1.lux_in);
+        luxChart.data.datasets[2].data = slice.map((r) => r.k2.lux_in);
+        luxChart.update("none");
+    }
 
-    chartTemp.data.labels = labels;
-    chartTemp.data.datasets[0].data = subset.map(r => r.k1.t_in);
-    chartTemp.data.datasets[1].data = subset.map(r => r.k2.t_in);
-    chartTemp.data.datasets[2].data = subset.map(r => r.k1.t_out);
-    chartTemp.data.datasets[3].data = subset.map(r => r.k2.t_out);
-    chartTemp.update("none");
-
-    chartLux.data.labels = labels;
-    chartLux.data.datasets[0].data = subset.map(r => r.k1.lux_in);
-    chartLux.data.datasets[1].data = subset.map(r => r.k2.lux_in);
-    chartLux.data.datasets[2].data = subset.map(r => r.k1.lux_out);
-    chartLux.data.datasets[3].data = subset.map(r => r.k2.lux_out);
-    chartLux.update("none");
-
-    chartIR.data.labels = labels;
-    chartIR.data.datasets[0].data = subset.map(r => r.k1.ir_in);
-    chartIR.data.datasets[1].data = subset.map(r => r.k2.ir_in);
-    chartIR.data.datasets[2].data = subset.map(r => r.k1.ir_out);
-    chartIR.data.datasets[3].data = subset.map(r => r.k2.ir_out);
-    chartIR.update("none");
+    if (irChart) {
+        irChart.data.labels = labels;
+        irChart.data.datasets[0].data = slice.map((r) => r.k1.ir_out);
+        irChart.data.datasets[1].data = slice.map((r) => r.k1.ir_in);
+        irChart.data.datasets[2].data = slice.map((r) => r.k2.ir_in);
+        irChart.update("none");
+    }
 }
 
-function toggleChartPause() {
+function toggleChartsPause() {
     chartsPaused = !chartsPaused;
     const btn = document.getElementById("btn-pause-charts");
-    if (chartsPaused) {
-        btn.className = "inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 border border-amber-300 transition";
-        btn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>Lanjutkan Grafik</span>`;
-        showToast("Grafik dijeda untuk inspeksi titik data (perekaman tetap berjalan).", "info");
-    } else {
-        btn.className = "inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition";
-        btn.innerHTML = `<svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>Jeda Grafik</span>`;
-        refreshDashboardCharts();
-        showToast("Pembaruan grafik real-time dilanjutkan.", "info");
+    if (btn) {
+        btn.innerText = chartsPaused ? "Lanjutkan Grafik" : "Jeda Grafik";
+        btn.classList.toggle("bg-amber-50", chartsPaused);
+        btn.classList.toggle("text-amber-800", chartsPaused);
+    }
+    if (!chartsPaused) refreshDashboardCharts();
+}
+
+function openPrintModal() {
+    const today = toLocalDateISO();
+    const startEl = document.getElementById("print-date-start");
+    const endEl = document.getElementById("print-date-end");
+    if (startEl) startEl.value = historyRecords.length > 0 ? historyRecords[0].dateISO : today;
+    if (endEl) endEl.value = today;
+
+    const modal = document.getElementById("print-modal");
+    if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
     }
 }
 
-function renderOffscreenChartPNG(labels, datasets, unitLabel) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1100;
-    canvas.height = 320;
-    const ctx = canvas.getContext("2d");
-
-    const tempChart = new Chart(ctx, {
-        type: "line",
-        data: { labels, datasets },
-        options: buildLineChartOptions(unitLabel, true)
-    });
-
-    const dataUrl = canvas.toDataURL("image/png", 1.0);
-    tempChart.destroy();
-    return dataUrl;
-}
-
-function downsampleRecordsForTable(records, intervalOption) {
-    if (intervalOption === "all") {
-        return records.slice(-120);
+function closePrintModal() {
+    const modal = document.getElementById("print-modal");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
     }
-    const stepMs = parseInt(intervalOption, 10) * 60 * 1000;
-    const sampled = [];
-    let lastBucket = -1;
-    for (const r of records) {
-        const bucket = Math.floor(r.tsMs / stepMs);
-        if (bucket !== lastBucket) {
-            sampled.push(r);
-            lastBucket = bucket;
-        }
-    }
-    return sampled.slice(-120);
 }
 
 function executePrintCharts() {
-    const includeTemp = document.getElementById("chk-print-temp").checked;
-    const includeLux = document.getElementById("chk-print-lux").checked;
-    const includeIR = document.getElementById("chk-print-ir").checked;
-    const includeTable = document.getElementById("chk-print-table").checked;
+    const startEl = document.getElementById("print-date-start");
+    const endEl = document.getElementById("print-date-end");
+    const startDate = startEl ? startEl.value : "0000-01-01";
+    const endDate = endEl ? endEl.value : "9999-12-31";
+    const subset = historyRecords.filter((r) => r.dateISO >= startDate && r.dateISO <= endDate);
 
-    if (!includeTemp && !includeLux && !includeIR && !includeTable) {
-        showToast("Pilih minimal satu grafik atau tabel untuk dicetak.", "warning");
-        return;
-    }
-
-    const {
-        error,
-        records,
-        markers,
-        startDate,
-        endDate,
-        startTime,
-        endTime
-    } = getFilteredPrintRecords();
-
-    if (error) {
-        showToast(error, "warning");
-        return;
-    }
-    if (records.length === 0) {
+    if (subset.length === 0) {
         showToast("Tidak ada data pada rentang tanggal yang dipilih.", "warning");
         return;
     }
 
-    const multiDay = startDate !== endDate;
-    const labels = records.map(r => multiDay ? `${r.dateISO.slice(5)} ${r.time.slice(0, 5)}` : r.time);
-    const chartsHtmlBlocks = [];
+    const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+    const tOutAvg = avg(subset.map((r) => (r.th1 ? r.th1.tLuar : r.k1.t_out))).toFixed(2);
+    const tB1Avg = avg(subset.map((r) => (r.th1 ? r.th1.tDalam : r.k1.t_in))).toFixed(2);
+    const tB2Avg = avg(subset.map((r) => (r.th2 ? r.th2.tDalam : r.k2.t_in))).toFixed(2);
+    const tauB1Avg = avg(subset.map((r) => (r.th1 ? r.th1.tauT : 100))).toFixed(1);
+    const tauB2Avg = avg(subset.map((r) => (r.th2 ? r.th2.tauT : 100))).toFixed(1);
+    const incAvg = avg(subset.map((r) => (r.solar ? r.solar.incidenceAngle : 0))).toFixed(1);
 
-    if (includeTemp) {
-        const tempImg = renderOffscreenChartPNG(labels, [{
-            label: `Dalam B1 (${APP_SETTINGS.specimen1})`,
-            data: records.map(r => r.k1.t_in),
-            borderColor: "#BE123C",
-            borderWidth: 2.2,
-            fill: false
-        }, {
-            label: `Dalam B2 (${APP_SETTINGS.specimen2})`,
-            data: records.map(r => r.k2.t_in),
-            borderColor: "#0F766E",
-            borderWidth: 2.2,
-            fill: false
-        }, {
-            label: "Luar Bilik 1",
-            data: records.map(r => r.k1.t_out),
-            borderColor: "#64748B",
-            borderDash: [5, 4],
-            borderWidth: 1.8,
-            fill: false
-        }, {
-            label: "Luar Bilik 2",
-            data: records.map(r => r.k2.t_out),
-            borderColor: "#6366F1",
-            borderDash: [2, 3],
-            borderWidth: 1.8,
-            fill: false
-        }], "°C");
-
-        chartsHtmlBlocks.push(`
-            <div class="print-chart-block border border-slate-300 rounded-lg p-3.5 mb-4">
-                <div class="flex justify-between items-center mb-1.5">
-                    <div class="text-xs font-bold text-slate-900">1. Grafik Profil Suhu Ruang Luar &amp; Dalam Bilik (Sensor DS18B20)</div>
-                    <div class="text-[10px] font-mono text-slate-500">Satuan: Derajat Celcius (°C)</div>
-                </div>
-                <img src="${tempImg}" class="print-wait-img w-full h-auto block" alt="Grafik Suhu" />
-            </div>
-        `);
-    }
-
-    if (includeLux) {
-        const luxImg = renderOffscreenChartPNG(labels, [{
-            label: `Dalam B1 (${APP_SETTINGS.specimen1})`,
-            data: records.map(r => r.k1.lux_in),
-            borderColor: "#D97706",
-            borderWidth: 2.2,
-            fill: false
-        }, {
-            label: `Dalam B2 (${APP_SETTINGS.specimen2})`,
-            data: records.map(r => r.k2.lux_in),
-            borderColor: "#0284C7",
-            borderWidth: 2.2,
-            fill: false
-        }, {
-            label: "Luar Bilik 1",
-            data: records.map(r => r.k1.lux_out),
-            borderColor: "#64748B",
-            borderDash: [5, 4],
-            borderWidth: 1.8,
-            fill: false
-        }, {
-            label: "Luar Bilik 2",
-            data: records.map(r => r.k2.lux_out),
-            borderColor: "#6366F1",
-            borderDash: [2, 3],
-            borderWidth: 1.8,
-            fill: false
-        }], "lx");
-
-        chartsHtmlBlocks.push(`
-            <div class="print-chart-block border border-slate-300 rounded-lg p-3.5 mb-4">
-                <div class="flex justify-between items-center mb-1.5">
-                    <div class="text-xs font-bold text-slate-900">2. Grafik Tren Iluminasi Cahaya Tampak (Sensor BH1750)</div>
-                    <div class="text-[10px] font-mono text-slate-500">Satuan: Lux (lx)</div>
-                </div>
-                <img src="${luxImg}" class="print-wait-img w-full h-auto block" alt="Grafik Cahaya Tampak" />
-            </div>
-        `);
-    }
-
-    if (includeIR) {
-        const irImg = renderOffscreenChartPNG(labels, [{
-            label: `Dalam B1 (${APP_SETTINGS.specimen1})`,
-            data: records.map(r => r.k1.ir_in),
-            borderColor: "#EA580C",
-            borderWidth: 2.2,
-            fill: false
-        }, {
-            label: `Dalam B2 (${APP_SETTINGS.specimen2})`,
-            data: records.map(r => r.k2.ir_in),
-            borderColor: "#0891B2",
-            borderWidth: 2.2,
-            fill: false
-        }, {
-            label: "Luar Bilik 1",
-            data: records.map(r => r.k1.ir_out),
-            borderColor: "#64748B",
-            borderDash: [5, 4],
-            borderWidth: 1.8,
-            fill: false
-        }, {
-            label: "Luar Bilik 2",
-            data: records.map(r => r.k2.ir_out),
-            borderColor: "#6366F1",
-            borderDash: [2, 3],
-            borderWidth: 1.8,
-            fill: false
-        }], "counts");
-
-        chartsHtmlBlocks.push(`
-            <div class="print-chart-block border border-slate-300 rounded-lg p-3.5 mb-4">
-                <div class="flex justify-between items-center mb-1.5">
-                    <div class="text-xs font-bold text-slate-900">3. Grafik Tren Radiasi Inframerah (Sensor TSL2591)</div>
-                    <div class="text-[10px] font-mono text-slate-500">Satuan: IR Counts</div>
-                </div>
-                <img src="${irImg}" class="print-wait-img w-full h-auto block" alt="Grafik Inframerah" />
-            </div>
-        `);
-    }
-
-    let dataTableHtml = "";
-    if (includeTable) {
-        const intervalOpt = document.getElementById("print-table-interval").value;
-        const tableRows = downsampleRecordsForTable(records, intervalOpt);
-        const intervalDesc = intervalOpt === "all" ? "Semua Sampel (Maks. 120 baris)" : `Interval ${intervalOpt} Menit`;
-
-        dataTableHtml = `
-            <div class="${chartsHtmlBlocks.length > 0 ? 'print-page-break' : ''} mt-4 border border-slate-300 rounded-md overflow-hidden">
-                <div class="bg-slate-100 border-b border-slate-300 px-3 py-2 flex justify-between items-center">
-                    <span class="text-xs font-bold text-slate-900">Lampiran Data Pengukuran (${intervalDesc})</span>
-                    <span class="text-[10px] font-mono text-slate-600">${tableRows.length} baris ditampilkan</span>
-                </div>
-                <table class="w-full text-left border-collapse text-[10px] font-mono">
-                    <thead class="bg-slate-50 border-b border-slate-300 text-slate-700">
-                        <tr>
-                            <th class="py-1.5 px-2">Tanggal &amp; Jam</th>
-                            <th class="py-1.5 px-2">B1 Suhu (L/D)</th>
-                            <th class="py-1.5 px-2">B1 Lux (L/D)</th>
-                            <th class="py-1.5 px-2">B1 IR (L/D)</th>
-                            <th class="py-1.5 px-2">B2 Suhu (L/D)</th>
-                            <th class="py-1.5 px-2">B2 Lux (L/D)</th>
-                            <th class="py-1.5 px-2">B2 IR (L/D)</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-200">
-                        ${tableRows.map(r => `
-                            <tr>
-                                <td class="py-1 px-2">${r.dateISO} ${r.time}</td>
-                                <td class="py-1 px-2">${Number(r.k1.t_out).toFixed(1)}° / <strong>${Number(r.k1.t_in).toFixed(1)}°</strong></td>
-                                <td class="py-1 px-2">${Math.round(r.k1.lux_out)} / <strong>${Math.round(r.k1.lux_in)}</strong></td>
-                                <td class="py-1 px-2">${Math.round(r.k1.ir_out)} / <strong>${Math.round(r.k1.ir_in)}</strong></td>
-                                <td class="py-1 px-2">${Number(r.k2.t_out).toFixed(1)}° / <strong>${Number(r.k2.t_in).toFixed(1)}°</strong></td>
-                                <td class="py-1 px-2">${Math.round(r.k2.lux_out)} / <strong>${Math.round(r.k2.lux_in)}</strong></td>
-                                <td class="py-1 px-2">${Math.round(r.k2.ir_out)} / <strong>${Math.round(r.k2.ir_in)}</strong></td>
-                            </tr>
-                        `).join("")}
-                    </tbody>
-                </table>
-            </div>
-        `;
-    }
-
-    let markersHtml = "";
-    if (markers.length > 0) {
-        markersHtml = `
-            <div class="mb-4 border border-slate-300 rounded-md overflow-hidden">
-                <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 text-[11px] font-bold text-slate-800">
-                    Catatan Kondisi Lapangan Selama Rentang Pengujian
-                </div>
-                <table class="w-full text-left border-collapse text-[10.5px]">
-                    <tbody class="divide-y divide-slate-200">
-                        ${markers.map(m => `
-                            <tr>
-                                <td class="py-1 px-3 font-mono text-slate-600 w-40">${m.dateISO} ${m.time}</td>
-                                <td class="py-1 px-3 font-semibold text-slate-800">${m.note}</td>
-                                <td class="py-1 px-3 font-mono text-slate-500">${m.snapshot}</td>
-                            </tr>
-                        `).join("")}
-                    </tbody>
-                </table>
-            </div>
-        `;
-    }
-
-    const sT1 = calcStats(records.map(r => Number(r.k1.t_in)));
-    const sT2 = calcStats(records.map(r => Number(r.k2.t_in)));
-    const sLux1 = calcStats(records.map(r => Number(r.k1.lux_in)));
-    const sLux2 = calcStats(records.map(r => Number(r.k2.lux_in)));
-    const sIr1 = calcStats(records.map(r => Number(r.k1.ir_in)));
-    const sIr2 = calcStats(records.map(r => Number(r.k2.ir_in)));
-
-    const reportTitle = document.getElementById("print-report-title").value.trim() || "Laporan Pengujian Karakteristik Termal & Optik Bilik Kaca";
-    const unandLogoSrc = document.getElementById("img-logo-unand").src;
-    const kmLogoSrc = document.getElementById("img-logo-km").src;
-    const printedAt = new Date().toLocaleString("id-ID", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false
-    }) + " WIB";
-
-    const rangeLabel = startDate === endDate
-        ? `${formatIndoDateFromISO(startDate)} (${startTime} – ${endTime} WIB)`
-        : `${formatIndoDateFromISO(startDate)} ${startTime} WIB s/d ${formatIndoDateFromISO(endDate)} ${endTime} WIB`;
+    const imgTemp = tempChart ? tempChart.toBase64Image() : "";
+    const imgLux = luxChart ? luxChart.toBase64Image() : "";
+    const imgIr = irChart ? irChart.toBase64Image() : "";
 
     const container = document.getElementById("print-report-container");
-    container.innerHTML = `
-        <div class="flex items-center justify-between border-b-2 border-slate-800 pb-3 mb-4">
-            <div class="flex items-center gap-3.5">
-                <img src="${unandLogoSrc}" alt="Logo Universitas Andalas" class="print-wait-img h-12 w-auto object-contain" />
-                <div class="h-8 w-px bg-slate-300"></div>
-                <img src="${kmLogoSrc}" alt="Logo Kampus Merdeka" class="print-wait-img h-10 w-auto object-contain" />
-                <div class="ml-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Departemen Teknik Elektro — Fakultas Teknik</div>
-                    <div class="text-sm font-bold text-slate-900">Universitas Andalas (UNAND)</div>
-                    <div class="text-[11px] text-slate-500">Sistem Monitoring Karakteristik Termal &amp; Optik Bilik Kaca</div>
-                </div>
-            </div>
-            <div class="text-right text-[10px] text-slate-500 font-mono">
-                <div>Dicetak: ${printedAt}</div>
-                <div>Total Sampel: ${records.length} titik</div>
-            </div>
-        </div>
-
-        <div class="mb-4 bg-slate-50 border border-slate-300 rounded-md px-4 py-2.5">
-            <div class="text-sm font-bold text-slate-900">${reportTitle}</div>
-            <div class="text-xs text-slate-700 mt-0.5">
-                <span class="font-semibold">Rentang Tanggal Data:</span> ${rangeLabel}
-            </div>
-            <div class="text-[11px] text-slate-600 mt-1 flex flex-wrap gap-x-6">
-                <span><strong>Bilik Kaca 1:</strong> ${APP_SETTINGS.specimen1}</span>
-                <span><strong>Bilik Kaca 2:</strong> ${APP_SETTINGS.specimen2}</span>
-            </div>
-        </div>
-
-        <div class="mb-4 border border-slate-300 rounded-md overflow-hidden">
-            <table class="w-full text-left border-collapse text-[11px]">
-                <thead class="bg-slate-100 border-b border-slate-300 text-slate-700">
-                    <tr>
-                        <th class="py-1.5 px-3 font-semibold">Parameter Dalam Bilik</th>
-                        <th class="py-1.5 px-3 font-semibold">Bilik 1: ${APP_SETTINGS.specimen1} (Min / Rata / Maks)</th>
-                        <th class="py-1.5 px-3 font-semibold">Bilik 2: ${APP_SETTINGS.specimen2} (Min / Rata / Maks)</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-200 font-mono">
-                    <tr>
-                        <td class="py-1.5 px-3 font-sans font-medium text-slate-800">Suhu Udara Dalam (°C)</td>
-                        <td class="py-1.5 px-3">${sT1.min.toFixed(1)} / <strong>${sT1.avg.toFixed(2)}</strong> / ${sT1.max.toFixed(1)} °C</td>
-                        <td class="py-1.5 px-3">${sT2.min.toFixed(1)} / <strong>${sT2.avg.toFixed(2)}</strong> / ${sT2.max.toFixed(1)} °C</td>
-                    </tr>
-                    <tr>
-                        <td class="py-1.5 px-3 font-sans font-medium text-slate-800">Cahaya Tampak (Lux)</td>
-                        <td class="py-1.5 px-3">${Math.round(sLux1.min)} / <strong>${Math.round(sLux1.avg)}</strong> / ${Math.round(sLux1.max)} lx</td>
-                        <td class="py-1.5 px-3">${Math.round(sLux2.min)} / <strong>${Math.round(sLux2.avg)}</strong> / ${Math.round(sLux2.max)} lx</td>
-                    </tr>
-                    <tr>
-                        <td class="py-1.5 px-3 font-sans font-medium text-slate-800">Radiasi Inframerah (Counts)</td>
-                        <td class="py-1.5 px-3">${Math.round(sIr1.min)} / <strong>${Math.round(sIr1.avg)}</strong> / ${Math.round(sIr1.max)}</td>
-                        <td class="py-1.5 px-3">${Math.round(sIr2.min)} / <strong>${Math.round(sIr2.avg)}</strong> / ${Math.round(sIr2.max)}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        ${markersHtml}
-        <div>${chartsHtmlBlocks.join("")}</div>
-        ${dataTableHtml}
-
-        <div class="mt-4 pt-2 border-t border-slate-300 flex justify-between text-[10px] text-slate-500">
-            <span>Tim Pengembang: Ferdi Arbiansyah, Siti Suvira dan Ahmad Fauzi Hamdhani</span>
-            <span>Teknik Elektro — Universitas Andalas</span>
-        </div>
-    `;
+    if (container) {
+        container.innerHTML = [
+            '<div class="space-y-4 font-sans">',
+            '  <div class="flex items-center justify-between border-b-2 border-slate-800 pb-3">',
+            '    <div class="flex items-center gap-3">',
+            '      <img src="assets/Logo Unand PTNBH.png" class="w-12 h-12 object-contain" />',
+            '      <div>',
+            '        <div class="text-sm font-bold uppercase tracking-wide">Departemen Teknik Elektro — Universitas Andalas</div>',
+            '        <div class="text-xs text-slate-600">Laporan Hasil Pengujian Komparatif Termal, Optik &amp; Geometri Surya</div>',
+            '      </div>',
+            '    </div>',
+            '    <img src="assets/logo-kampus-merdeka.png" class="h-9 object-contain" />',
+            '  </div>',
+            '  <div class="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded p-2.5 flex flex-wrap gap-x-6 gap-y-1">',
+            '    <span><strong>Bilik Kaca 1:</strong> ' + APP_SETTINGS.specimen1 + '</span>',
+            '    <span><strong>Bilik Kaca 2:</strong> ' + APP_SETTINGS.specimen2 + '</span>',
+            '    <span><strong>Lokasi:</strong> ' + APP_SETTINGS.latitude + '°, ' + APP_SETTINGS.longitude + '°</span>',
+            '    <span><strong>Orientasi Bilik:</strong> ' + formatOrientationText(APP_SETTINGS.azimuthDeg) + ' (β = 90°)</span>',
+            '    <span><strong>Periode:</strong> ' + startDate + ' s.d. ' + endDate + ' (' + subset.length + ' sampel)</span>',
+            '  </div>',
+            '  <table class="w-full text-[11px] border border-slate-300 border-collapse">',
+            '    <thead class="bg-slate-100">',
+            '      <tr>',
+            '        <th class="border border-slate-300 p-1.5 text-left">Parameter Evaluasi (Sub-bab 2.1.2)</th>',
+            '        <th class="border border-slate-300 p-1.5 text-right">Nilai Rata-Rata</th>',
+            '      </tr>',
+            '    </thead>',
+            '    <tbody>',
+            '      <tr><td class="border border-slate-300 p-1.5">Suhu Udara Lingkungan Luar (T_luar)</td><td class="border border-slate-300 p-1.5 text-right font-mono">' + tOutAvg + ' °C</td></tr>',
+            '      <tr><td class="border border-slate-300 p-1.5">Suhu Udara Bilik Kaca 1 (T_dalam B1) &amp; Transmitansi (τₜ)</td><td class="border border-slate-300 p-1.5 text-right font-mono">' + tB1Avg + ' °C (τₜ = ' + tauB1Avg + '%)</td></tr>',
+            '      <tr><td class="border border-slate-300 p-1.5">Suhu Udara Bilik Kaca 2 (T_dalam B2) &amp; Transmitansi (τₜ)</td><td class="border border-slate-300 p-1.5 text-right font-mono">' + tB2Avg + ' °C (τₜ = ' + tauB2Avg + '%)</td></tr>',
+            '      <tr><td class="border border-slate-300 p-1.5">Rata-Rata Sudut Datang Matahari pada Kaca (θ)</td><td class="border border-slate-300 p-1.5 text-right font-mono">' + incAvg + '°</td></tr>',
+            '    </tbody>',
+            '  </table>',
+            '  <div class="space-y-3">',
+            '    <div><div class="text-xs font-bold mb-1">1. Grafik Tren Suhu Udara &amp; Sudut Datang Matahari (θ)</div><img src="' + imgTemp + '" class="w-full max-h-56 object-contain border border-slate-200 p-1" /></div>',
+            '    <div class="grid grid-cols-2 gap-3">',
+            '      <div><div class="text-xs font-bold mb-1">2. Grafik Intensitas Cahaya Tampak (lx)</div><img src="' + imgLux + '" class="w-full max-h-48 object-contain border border-slate-200 p-1" /></div>',
+            '      <div><div class="text-xs font-bold mb-1">3. Grafik Radiasi Inframerah (Counts)</div><img src="' + imgIr + '" class="w-full max-h-48 object-contain border border-slate-200 p-1" /></div>',
+            '    </div>',
+            '  </div>',
+            '</div>'
+        ].join("\n");
+    }
 
     closePrintModal();
-
-    const imgs = Array.from(container.querySelectorAll("img.print-wait-img"));
-    const loadPromises = imgs.map(img => {
-        if (img.complete) return Promise.resolve();
-        return new Promise(resolve => {
-            img.onload = resolve;
-            img.onerror = resolve;
-        });
-    });
-
-    Promise.all(loadPromises).then(() => {
-        setTimeout(() => {
-            window.print();
-        }, 120);
-    });
+    setTimeout(() => window.print(), 200);
 }
