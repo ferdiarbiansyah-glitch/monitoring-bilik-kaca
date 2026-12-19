@@ -4,661 +4,648 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>IoT Monitoring Termal &amp; Optik Bilik Kaca — Teknik Elektro UNAND</title>
-    <link rel="icon" href="assets/Logo Unand PTNBH.png" type="image/png" />
+    <title>Monitoring Kaca Low-E vs. Konvensional — Teknik Elektro Unand</title>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['"Inter"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                        sans: ["Inter", "system-ui", "sans-serif"],
+                        mono: ["JetBrains Mono", "ui-monospace", "monospace"]
                     }
                 }
             }
-        }
+        };
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+    <style>
+        body {
+            background-color: #ffffff;
+            color: #0f172a;
+        }
+        
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+            body {
+                background: #ffffff !important;
+            }
+            #app-shell,
+            #print-modal,
+            #marker-modal,
+            #toast-container,
+            #sidebar-backdrop {
+                display: none !important;
+            }
+            #print-report-container {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+            }
+        }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-    <link rel="stylesheet" href="css/style.css" />
 </head>
 
-<body class="bg-white text-slate-800 font-sans antialiased h-screen overflow-hidden flex selection:bg-blue-100 selection:text-blue-900">
+<body class="bg-white text-slate-900 font-sans antialiased">
 
-    <!-- SHELL APLIKASI INTERAKTIF -->
-    <div id="app-shell" class="flex-1 flex h-screen overflow-hidden w-full">
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
 
-        <!-- Overlay Mobile Sidebar -->
-        <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/30 z-30 hidden lg:hidden"></div>
+    <!-- Backdrop Mobile Sidebar -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="hidden fixed inset-0 bg-slate-900/30 z-30 lg:hidden"></div>
 
-        <!-- SIDEBAR NAVIGASI KIRI -->
-        <aside id="app-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-slate-50/90 border-r border-slate-200/90 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
-            <div>
-                <!-- Header Identitas Institusi -->
-                <div class="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <img id="logo-unand" src="assets/Logo Unand PTNBH.png" alt="Logo Universitas Andalas" class="w-8 h-8 object-contain shrink-0" />
-                        <div class="min-w-0">
-                            <div class="text-xs font-bold tracking-tight text-slate-900 truncate">TEKNIK ELEKTRO</div>
-                            <div class="text-[10px] font-medium text-slate-500 truncate">Universitas Andalas</div>
-                        </div>
-                    </div>
-                    <img id="logo-mbkm" src="assets/logo-kampus-merdeka.png" alt="Kampus Merdeka" class="h-6 object-contain shrink-0" />
+    <!-- Shell Utama -->
+    <div id="app-shell" class="min-h-screen flex bg-white">
+
+        <!-- Sidebar -->
+        <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="p-4 border-b border-slate-200 bg-white">
+                <div class="flex items-center gap-2.5">
+                    <img id="logo-unand" src="assets/Logo Unand PTNBH.png" alt="Logo Unand" class="w-10 h-10 object-contain shrink-0" />
+                    <img id="logo-mbkm" src="assets/logo-kampus-merdeka.png" alt="Logo Kampus Merdeka" class="h-8 object-contain shrink-0" />
                 </div>
-
-                <!-- Menu Navigasi -->
-                <!-- Menu Navigasi -->
-                <nav class="p-3 space-y-1 text-xs font-medium">
-                    <button onclick="navigateTo('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg bg-blue-50 text-blue-700 font-semibold transition">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                        <span>Dashboard Monitoring</span>
-                    </button>
-                    <button onclick="navigateTo('history')" data-nav="history" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        <span>Riwayat Data</span>
-                        <span id="nav-record-badge" class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700">0</span>
-                    </button>
-                    <button onclick="navigateTo('analytics')" data-nav="analytics" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
-                        <span>Analisis Komparatif</span>
-                    </button>
-                    <button onclick="navigateTo('alerts')" data-nav="alerts" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                        <span>Log Peringatan</span>
-                        <span id="nav-alert-badge" class="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700">0</span>
-                    </button>
-                    <button onclick="navigateTo('settings')" data-nav="settings" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        <span>Pengaturan Sistem</span>
-                    </button>
-                </nav>
+                <div class="mt-2.5">
+                    <div class="text-xs font-bold text-slate-900 leading-tight">Teknik Elektro Unand</div>
+                    <div class="text-[11px] text-slate-500 leading-tight mt-0.5">Monitoring Termal &amp; Optik Kaca</div>
+                </div>
             </div>
 
-            <!-- Info Waktu & Broker di Sidebar Bawah -->
-            <div class="p-4 border-t border-slate-200/80 text-[11px] text-slate-500 space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <span>Waktu Lokal (WIB)</span>
-                    <span id="sidebar-clock" class="font-mono font-semibold text-slate-800">--:--:--</span>
+            <nav class="flex-1 overflow-y-auto p-3 space-y-1 text-xs">
+                <button data-nav="dashboard" onclick="navigateTo('dashboard')" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg bg-blue-50 text-blue-700 font-semibold transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+          <span>Dashboard Real-Time</span>
+        </button>
+
+                <button data-nav="history" onclick="navigateTo('history')" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2a4 4 0 014-4h4M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" /></svg>
+          <span class="flex-1">Riwayat Data</span>
+          <span id="nav-record-badge" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">0</span>
+        </button>
+
+                <button data-nav="analytics" onclick="navigateTo('analytics')" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" /><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" /></svg>
+          <span>Analisis Komparatif</span>
+        </button>
+
+                <button data-nav="alerts" onclick="navigateTo('alerts')" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>
+          <span class="flex-1">Log &amp; Catatan</span>
+          <span id="nav-alert-badge" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">0</span>
+        </button>
+
+                <button data-nav="settings" onclick="navigateTo('settings')" class="nav-btn w-full flex items-center justify-start gap-2.5 text-left px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-200/60 transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+          <span>Pengaturan &amp; Kalibrasi</span>
+        </button>
+            </nav>
+
+            <!-- Info Jam & Durasi Sesi -->
+            <div class="p-3 border-t border-slate-200 bg-white space-y-2 text-[11px]">
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Waktu WIB</span>
+                    <span id="sidebar-clock" class="font-mono font-semibold text-slate-900 tabular-nums">00:00:00</span>
                 </div>
-                <div class="flex items-center justify-between">
-                    <span>Broker MQTT</span>
-                    <span class="font-mono text-slate-700">HiveMQ WSS</span>
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Durasi Sesi</span>
+                    <span id="elapsed-timer" class="font-mono font-semibold text-blue-700 tabular-nums">00:00:00</span>
                 </div>
-                <div class="text-[10px] text-slate-400 pt-1">Desain Teknik Elektro • 2026</div>
+                <div class="pt-1 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-100">
+                    <div class="flex items-center gap-1.5" title="Status DS18B20"><span id="led-ds" class="w-2 h-2 rounded-full bg-slate-300"></span><span>DS</span></div>
+                    <div class="flex items-center gap-1.5" title="Status BH1750"><span id="led-bh" class="w-2 h-2 rounded-full bg-slate-300"></span><span>BH</span></div>
+                    <div class="flex items-center gap-1.5" title="Status TSL2591"><span id="led-tsl" class="w-2 h-2 rounded-full bg-slate-300"></span><span>TSL</span></div>
+                </div>
             </div>
         </aside>
 
-        <!-- KONTEN UTAMA KANAN -->
-        <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden bg-white">
+        <!-- Konten Utama -->
+        <div class="flex-1 min-w-0 flex flex-col bg-white">
 
-            <!-- HEADER ATAS UTAMA -->
-            <header class="px-6 lg:px-8 py-3.5 border-b border-slate-200/90 flex flex-wrap items-center justify-between gap-3 shrink-0 bg-white">
+            <!-- Header Bar -->
+            <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
-                    <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Buka Menu">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                    </button>
+                    <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label="Buka menu">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
                     <div class="min-w-0">
-                        <h1 id="page-title" class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">Dashboard Monitoring Real-Time</h1>
-                        <p id="page-subtitle" class="text-xs text-slate-500 truncate">Komparasi Parameter Termal &amp; Optik: Bilik Kaca 1 vs. Bilik Kaca 2</p>
+                        <h1 id="page-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Dashboard Monitoring Real-Time</h1>
+                        <p id="page-subtitle" class="text-[11px] sm:text-xs text-slate-500 truncate">Komparasi Parameter Termal, Optik &amp; Geometri Surya: Bilik Kaca 1 vs. Bilik Kaca 2</p>
                     </div>
                 </div>
 
-                <!-- Indikator Status & Tombol Aksi -->
-                <div class="flex flex-wrap items-center gap-2 text-xs">
-                    <span id="wifi-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>Wi-Fi Terhubung</span>
-                    </span>
-                    <span id="mqtt-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 font-medium">
-                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                    <span id="mqtt-status-text">MQTT Siap • Mode Simulasi</span>
-                    </span>
-                    <button id="btn-toggle-sim" onclick="toggleSimulationMode()" class="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition">
-                        Matikan Simulasi
-                    </button>
-                    <button onclick="openPrintModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white font-medium transition">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                        <span>Cetak Grafik</span>
-                    </button>
-                    <button id="btn-export-csv" onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium transition">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                        <span>Unduh CSV (<span id="csv-count-badge">0</span>)</span>
-                    </button>
+                <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                    <div id="dash-buffer-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
+                        Sinkron Buffer RTC
+                    </div>
+
+                    <div id="mqtt-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-medium">
+                        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                        <span id="mqtt-status-text">Menghubungkan MQTT...</span>
+                    </div>
+
+                    <button id="btn-toggle-sim" onclick="toggleSimulationMode()" class="px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition">
+            Aktifkan Simulasi
+          </button>
                 </div>
             </header>
 
-            <!-- AREA SCROLLABLE KONTEN -->
-            <main class="flex-1 overflow-y-auto">
+            <!-- Main Body -->
+            <main class="flex-1 p-4 lg:p-6 space-y-5 max-w-[1400px] w-full mx-auto bg-white">
 
-                <!-- ========================================================= -->
-                <!-- VIEW 1: DASHBOARD UTAMA                                   -->
-                <!-- ========================================================= -->
-                <div id="view-dashboard" class="app-view">
+                <!-- VIEW: DASHBOARD -->
+                <section id="view-dashboard" class="app-view space-y-5">
 
-                    <!-- 1. Bar Status Sesi, Sensor, Penanda Lapangan & Alarm -->
-                    <div class="px-6 lg:px-8 py-2.5 border-b border-slate-200/90 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-                        <div class="flex flex-wrap items-center gap-3.5 text-slate-500">
-                            <div class="flex items-center gap-1.5">
-                                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                <span>Durasi Sesi:</span>
-                                <span id="elapsed-timer" class="font-mono font-semibold text-slate-800 tabular-nums">00:00:00</span>
-                                <button onclick="resetSessionClockOnly()" class="ml-1 text-[11px] text-blue-600 hover:underline font-medium">Reset Timer</button>
-                            </div>
-                            <span class="text-slate-200">|</span>
-                            <div class="flex items-center gap-2.5 text-[11px]">
-                                <span class="flex items-center gap-1"><span id="led-ds" class="w-2 h-2 rounded-full bg-emerald-500"></span> DS18B20</span>
-                                <span class="flex items-center gap-1"><span id="led-bh" class="w-2 h-2 rounded-full bg-emerald-500"></span> BH1750</span>
-                                <span class="flex items-center gap-1"><span id="led-tsl" class="w-2 h-2 rounded-full bg-emerald-500"></span> TSL2591</span>
-                            </div>
-                            <span class="text-slate-200">|</span>
-                            <button onclick="openMarkerModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium transition">
-                                <svg class="w-3 h-3 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                <span>Catat Kondisi Lapangan (<span id="marker-count-badge" class="font-mono">0</span>)</span>
-                            </button>
-                        </div>
-
-                        <button id="dash-alert-card" onclick="navigateTo('alerts')" class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-50 border border-emerald-200/80 text-left transition hover:brightness-95">
-                            <span id="dash-alert-level" class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">NORMAL</span>
-                            <span class="text-slate-300">•</span>
-                            <span id="dash-alert-msg" class="text-[11px] text-slate-600 truncate max-w-xs">Seluruh parameter termal &amp; sensor aman</span>
-                        </button>
-                    </div>
-
-                    <!-- 2. Grid Komparasi Bilik Kaca 1 vs Bilik Kaca 2 -->
-                    <div class="px-6 lg:px-8 py-5 space-y-5">
-                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-
-                            <!-- KARTU BILIK KACA 1 -->
-                            <section class="border border-slate-200 rounded-xl p-5 bg-white">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div>
-                                        <div class="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                                            <span class="w-2.5 h-2.5 rounded-sm bg-red-600 inline-block"></span>
-                                            <span>Bilik Kaca 1</span>
-                                            <span class="text-slate-300">•</span>
-                                            <span id="disp-spec-b1" class="text-red-700">Kaca Bening 5 mm (Kontrol)</span>
-                                        </div>
-                                        <div class="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
-                                            <span>Sinkronisasi terakhir: <span id="k1-sync-age">0 dtk lalu</span></span>
-                                            <span id="k1-source-badge" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70 font-medium">Simulasi</span>
-                                        </div>
-                                    </div>
-                                    <span id="k1-time" class="font-mono text-[11px] text-slate-400">--.--.-- WIB</span>
-                                </div>
-
-                                <div class="mt-4 flex items-center justify-between gap-4">
-                                    <div>
-                                        <div class="flex items-baseline gap-2">
-                                            <span id="k1-t-in-big" class="text-4xl font-light tracking-tight text-slate-900 tabular-nums">--.- °C</span>
-                                            <span class="text-xs text-slate-400">suhu dalam bilik</span>
-                                        </div>
-                                        <div class="mt-1.5 text-xs text-slate-500">
-                                            Gradien luar ke dalam (ΔT): <span id="k1-delta-t" class="font-mono font-semibold text-red-600">--.- °C</span>
-                                        </div>
-                                    </div>
-                                    <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
-                                        <canvas id="donut-k1"></canvas>
-                                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                            <span id="k1-donut-pct" class="text-xs font-bold text-slate-800 leading-none">--%</span>
-                                            <span class="text-[9px] text-slate-400 mt-0.5">Blok IR</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="mt-4 pt-3 border-t border-slate-100">
-                                    <table class="w-full text-xs">
-                                        <thead>
-                                            <tr class="text-[11px] text-slate-400 border-b border-slate-100">
-                                                <th class="py-1.5 text-left font-medium">Parameter Bilik 1</th>
-                                                <th class="py-1.5 text-right font-medium">Luar</th>
-                                                <th class="py-1.5 text-right font-medium">Dalam</th>
-                                                <th class="py-1.5 text-right font-medium">Rasio / Δ</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-slate-100/80">
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-sm bg-red-600"></span>Suhu Ruang (°C)</td>
-                                                <td id="k1-t-out" class="py-2 text-right font-mono text-slate-500">--.-°</td>
-                                                <td id="k1-t-in" class="py-2 text-right font-mono font-semibold text-red-700">--.-°</td>
-                                                <td id="k1-t-diff" class="py-2 text-right font-mono text-slate-500">--.- °C</td>
-                                            </tr>
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 font-medium">Transmitansi Suhu (τₜ)</td>
-                                                <td class="py-2 text-right font-mono text-slate-400">100%</td>
-                                                <td id="k1-tau-t-val" class="py-2 text-right font-mono font-semibold text-red-700">--.-%</td>
-                                                <td class="py-2 text-right font-mono text-[10px] text-slate-400">T_dalam / T_luar</td>
-                                            </tr>
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-sm bg-orange-500"></span>Cahaya Tampak (lx)</td>
-                                                <td id="k1-lux-out" class="py-2 text-right font-mono text-slate-500">-----</td>
-                                                <td id="k1-lux-in" class="py-2 text-right font-mono font-semibold text-orange-600">-----</td>
-                                                <td id="k1-lux-tr" class="py-2 text-right font-mono text-slate-500">--.-% tr.</td>
-                                            </tr>
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-sm bg-rose-600"></span>Inframerah (Counts)</td>
-                                                <td id="k1-ir-out" class="py-2 text-right font-mono text-slate-500">-----</td>
-                                                <td id="k1-ir-in" class="py-2 text-right font-mono font-semibold text-rose-700">-----</td>
-                                                <td id="k1-ir-tr" class="py-2 text-right font-mono text-slate-500">--.-% tr.</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </section>
-
-                            <!-- KARTU BILIK KACA 2 -->
-                            <section class="border border-slate-200 rounded-xl p-5 bg-white">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div>
-                                        <div class="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                                            <span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"></span>
-                                            <span>Bilik Kaca 2</span>
-                                            <span class="text-slate-300">•</span>
-                                            <span id="disp-spec-b2" class="text-blue-700">Kaca Low-E / Film Riben</span>
-                                        </div>
-                                        <div class="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
-                                            <span>Sinkronisasi terakhir: <span id="k2-sync-age">0 dtk lalu</span></span>
-                                            <span id="k2-source-badge" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200/70 font-medium">Simulasi</span>
-                                        </div>
-                                    </div>
-                                    <span id="k2-time" class="font-mono text-[11px] text-slate-400">--.--.-- WIB</span>
-                                </div>
-
-                                <div class="mt-4 flex items-center justify-between gap-4">
-                                    <div>
-                                        <div class="flex items-baseline gap-2">
-                                            <span id="k2-t-in-big" class="text-4xl font-light tracking-tight text-slate-900 tabular-nums">--.- °C</span>
-                                            <span class="text-xs text-slate-400">suhu dalam bilik</span>
-                                        </div>
-                                        <div class="mt-1.5 text-xs text-slate-500">
-                                            Gradien luar ke dalam (ΔT): <span id="k2-delta-t" class="font-mono font-semibold text-blue-600">--.- °C</span>
-                                        </div>
-                                    </div>
-                                    <div class="relative w-16 h-16 shrink-0 flex items-center justify-center">
-                                        <canvas id="donut-k2"></canvas>
-                                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                            <span id="k2-donut-pct" class="text-xs font-bold text-slate-800 leading-none">--%</span>
-                                            <span class="text-[9px] text-slate-400 mt-0.5">Blok IR</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="mt-4 pt-3 border-t border-slate-100">
-                                    <table class="w-full text-xs">
-                                        <thead>
-                                            <tr class="text-[11px] text-slate-400 border-b border-slate-100">
-                                                <th class="py-1.5 text-left font-medium">Parameter Bilik 2</th>
-                                                <th class="py-1.5 text-right font-medium">Luar</th>
-                                                <th class="py-1.5 text-right font-medium">Dalam</th>
-                                                <th class="py-1.5 text-right font-medium">Rasio / Δ</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="divide-y divide-slate-100/80">
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-sm bg-blue-600"></span>Suhu Ruang (°C)</td>
-                                                <td id="k2-t-out" class="py-2 text-right font-mono text-slate-500">--.-°</td>
-                                                <td id="k2-t-in" class="py-2 text-right font-mono font-semibold text-blue-700">--.-°</td>
-                                                <td id="k2-t-diff" class="py-2 text-right font-mono text-slate-500">--.- °C</td>
-                                            </tr>
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 font-medium">Transmitansi Suhu (τₜ)</td>
-                                                <td class="py-2 text-right font-mono text-slate-400">100%</td>
-                                                <td id="k2-tau-t-val" class="py-2 text-right font-mono font-semibold text-blue-700">--.-%</td>
-                                                <td id="k2-tau-t-diff" class="py-2 text-right font-mono text-[11px] font-medium text-emerald-700">--.-% vs B1</td>
-                                            </tr>
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-sm bg-cyan-500"></span>Cahaya Tampak (lx)</td>
-                                                <td id="k2-lux-out" class="py-2 text-right font-mono text-slate-500">-----</td>
-                                                <td id="k2-lux-in" class="py-2 text-right font-mono font-semibold text-cyan-700">-----</td>
-                                                <td id="k2-lux-tr" class="py-2 text-right font-mono text-slate-500">--.-% tr.</td>
-                                            </tr>
-                                            <tr class="hover:bg-slate-50/70">
-                                                <td class="py-2 text-slate-600 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-sm bg-indigo-600"></span>Inframerah (Counts)</td>
-                                                <td id="k2-ir-out" class="py-2 text-right font-mono text-slate-500">-----</td>
-                                                <td id="k2-ir-in" class="py-2 text-right font-mono font-semibold text-indigo-700">-----</td>
-                                                <td id="k2-ir-tr" class="py-2 text-right font-mono text-slate-500">--.-% tr.</td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </section>
-                        </div>
-
-                        <!-- 2B. PANEL PARAMETER ALGORITMA SUB-BAB 2.1.2 (GEOMETRI SURYA DUFFIE & BECKMAN + EVALUASI TERMAL) -->
-                        <section class="border border-slate-200 rounded-xl bg-slate-50/60 p-4">
-                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">Kalkulasi Geometri Surya &amp; Transmitansi Suhu (Sub-bab 2.1.2)</h2>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-2 text-[11px]">
-                                    <span id="solar-ray-badge" class="px-2.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">Menghitung Posisi Matahari...</span>
-                                    <button onclick="navigateTo('settings')" class="text-blue-600 hover:underline font-medium">Atur Lokasi &amp; Arah Bilik</button>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 text-xs">
-                                <div class="bg-white border border-slate-200/80 rounded-lg p-3">
-                                    <div class="text-[11px] text-slate-500">1. Deklinasi (δ) &amp; Hari-n</div>
-                                    <div id="sol-decl" class="font-mono font-bold text-slate-900 text-sm mt-1">--.--°</div>
-                                    <div id="sol-day-n" class="text-[10px] font-mono text-slate-400 mt-0.5">n = -- | E = --m</div>
-                                </div>
-                                <div class="bg-white border border-slate-200/80 rounded-lg p-3">
-                                    <div class="text-[11px] text-slate-500">2. Solar Time &amp; Sudut Jam (ω)</div>
-                                    <div id="sol-omega" class="font-mono font-bold text-slate-900 text-sm mt-1">ω = --.--°</div>
-                                    <div id="sol-time" class="text-[10px] font-mono text-slate-400 mt-0.5">ST: --:-- WIB</div>
-                                </div>
-                                <div class="bg-white border border-slate-200/80 rounded-lg p-3">
-                                    <div class="text-[11px] text-slate-500">3. Zenit (θz) &amp; Elevasi (αs)</div>
-                                    <div id="sol-elev" class="font-mono font-bold text-slate-900 text-sm mt-1">αs: --.--°</div>
-                                    <div id="sol-zenith" class="text-[10px] font-mono text-slate-400 mt-0.5">θz: --.--°</div>
-                                </div>
-                                <div class="bg-white border border-slate-200/80 rounded-lg p-3">
-                                    <div class="text-[11px] text-slate-500">4. Azimut Matahari (γs)</div>
-                                    <div id="sol-az-db" class="font-mono font-bold text-slate-900 text-sm mt-1">γs: --.--°</div>
-                                    <div id="sol-az-comp" class="text-[10px] font-mono text-slate-400 mt-0.5">Kompas: --.-°</div>
-                                </div>
-                                <div class="bg-amber-50/80 border border-amber-200 rounded-lg p-3">
-                                    <div class="text-[11px] font-semibold text-amber-900">5. Sudut Datang Kaca (θ)</div>
-                                    <div id="sol-incidence" class="font-mono font-bold text-amber-800 text-base mt-0.5">--.--°</div>
-                                    <div id="sol-chamber-ori" class="text-[10px] font-mono text-amber-700 mt-0.5">Bilik: Timur (90°)</div>
-                                </div>
-                                <div class="bg-blue-50/70 border border-blue-200/90 rounded-lg p-3">
-                                    <div class="text-[11px] font-semibold text-blue-900">Reduksi Termal Low-E</div>
-                                    <div id="thermal-reduksi-val" class="font-mono font-bold text-blue-800 text-base mt-0.5">--.-- °C</div>
-                                    <div id="thermal-tau-comp" class="text-[10px] font-mono text-blue-700 mt-0.5">Δτₜ: --.-% (B2-B1)</div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <!-- 3. GRAFIK TREN REAL-TIME -->
-                        <section class="space-y-4 pt-1">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <h2 class="text-sm font-bold text-slate-900">Grafik Tren Parameter Real-Time</h2>
-                                    <p class="text-[11px] text-slate-500">Visualisasi perubahan suhu ruang, sudut datang matahari (θ), intensitas cahaya tampak, dan radiasi inframerah</p>
-                                </div>
-                                <button id="btn-pause-charts" onclick="toggleChartsPause()" class="px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
-                                    Jeda Grafik
-                                </button>
-                            </div>
-
-                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                                <div class="border border-slate-200 rounded-xl p-4 bg-white">
-                                    <div class="text-xs font-semibold text-slate-800 mb-2">Suhu Udara (°C) &amp; Sudut Datang (θ)</div>
-                                    <div class="h-56">
-                                        <canvas id="chart-temp"></canvas>
-                                    </div>
-                                </div>
-                                <div class="border border-slate-200 rounded-xl p-4 bg-white">
-                                    <div class="text-xs font-semibold text-slate-800 mb-2">Intensitas Cahaya Tampak — BH1750 (lx)</div>
-                                    <div class="h-56">
-                                        <canvas id="chart-lux"></canvas>
-                                    </div>
-                                </div>
-                                <div class="border border-slate-200 rounded-xl p-4 bg-white">
-                                    <div class="text-xs font-semibold text-slate-800 mb-2">Radiasi Inframerah — TSL2591 (Counts)</div>
-                                    <div class="h-56">
-                                        <canvas id="chart-ir"></canvas>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-                </div>
-
-                <!-- ========================================================= -->
-                <!-- VIEW 2: RIWAYAT DATA                                      -->
-                <!-- ========================================================= -->
-                <div id="view-history" class="app-view hidden px-6 lg:px-8 py-5 space-y-4">
+                    <!-- Toolbar Aksi & Indikator Status Termal -->
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 class="text-sm font-bold text-slate-900">Log Rekaman Pengukuran &amp; Geometri Surya</h2>
-                            <p class="text-xs text-slate-500">Menampilkan 100 rekaman terbaru dari penyimpanan lokal browser (total: <span id="hist-total-count" class="font-mono font-semibold">0</span> baris)</p>
+                        <div id="dash-alert-card" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-100 border border-slate-200 text-left transition">
+                            <span id="dash-alert-level" class="text-[11px] font-semibold uppercase tracking-wide text-slate-600">MENUNGGU</span>
+                            <span id="dash-alert-msg" class="text-[11px] text-slate-600">Belum ada pembacaan suhu dalam bilik yang valid</span>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <input type="text" id="history-search-input" oninput="renderHistoryTable()" placeholder="Cari waktu, suhu, τₜ, atau sudut θ..." class="border border-slate-200 rounded-md px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-600 w-60"
-                            />
-                            <button onclick="exportCSV()" class="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Unduh CSV Lengkap</button>
-                            <button onclick="clearAllStoredData()" class="px-3 py-1.5 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium">Hapus Semua Data</button>
+
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <button id="btn-pause-charts" onclick="toggleChartsPause()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition">
+                Jeda Grafik
+              </button>
+                            <button onclick="openMarkerModal()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition">
+                Catatan (<span id="marker-count-badge" class="font-mono">0</span>)
+              </button>
+                            <button onclick="openPrintModal()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium transition">
+                Cetak PDF
+              </button>
+                            <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-medium transition">
+                Ekspor CSV (<span id="csv-count-badge" class="font-mono">0</span>)
+              </button>
                         </div>
                     </div>
 
-                    <div class="border border-slate-200 rounded-xl overflow-x-auto">
-                        <table class="w-full text-xs text-left whitespace-nowrap">
+                    <!-- Kartu Bilik Kaca 1 & 2 -->
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+                        <!-- BILIK KACA 1 -->
+                        <div class="rounded-xl border border-red-200/80 bg-white p-4 shadow-sm space-y-4">
+                            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+                                        <h2 class="text-sm font-bold text-slate-900">Bilik Kaca 1</h2>
+                                        <span id="k1-source-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-medium">Menunggu Data</span>
+                                        <span id="k1-buf-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">BUF</span>
+                                    </div>
+                                    <div id="disp-spec-b1" class="text-xs text-slate-500 mt-0.5">Kaca Konvensional (Clear 5 mm)</div>
+                                </div>
+                                <div class="text-right text-[10px] font-mono text-slate-500 space-y-0.5">
+                                    <div><span id="k1-time">--:--:--</span> WIB &bull; <span id="k1-sync-age">Belum ada</span></div>
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <span id="k1-seq-badge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">#--</span>
+                                        <span id="k1-rssi-badge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">-- dBm</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="col-span-2 rounded-lg bg-red-50/50 border border-red-100 p-3">
+                                    <div class="flex items-baseline justify-between">
+                                        <span class="text-[11px] font-medium text-red-900">Suhu Udara Dalam (T_dalam)</span>
+                                        <span id="k1-delta-t" class="text-[11px] font-mono font-semibold text-red-700">--.- °C</span>
+                                    </div>
+                                    <div id="k1-t-in-big" class="text-3xl font-bold font-mono text-red-700 mt-1 tabular-nums">--.- °C</div>
+                                    <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600 font-mono">
+                                        <span>Luar: <strong id="k1-t-out" class="text-slate-900">--.-°</strong></span>
+                                        <span>Dalam: <strong id="k1-t-in" class="text-slate-900">--.-°</strong></span>
+                                        <span>ΔT: <strong id="k1-t-diff" class="text-slate-900">--.- °C</strong></span>
+                                        <span>τₜ: <strong id="k1-tau-t-val" class="text-red-700">--.-%</strong></span>
+                                    </div>
+                                </div>
+
+                                <div class="rounded-lg border border-slate-200 p-2 flex flex-col items-center justify-center">
+                                    <div class="relative w-16 h-16">
+                                        <canvas id="donut-k1"></canvas>
+                                        <div id="k1-donut-pct" class="absolute inset-0 flex items-center justify-center text-xs font-bold font-mono text-red-700">--%</div>
+                                    </div>
+                                    <div class="text-[10px] text-slate-500 mt-1 text-center leading-tight">Blokir IR</div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3 text-xs">
+                                <div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50/40">
+                                    <div class="flex items-center justify-between text-[11px] text-slate-500">
+                                        <span>Cahaya Tampak (BH1750)</span>
+                                        <span id="k1-lux-tr" class="font-mono font-semibold text-orange-700">--.-% tr.</span>
+                                    </div>
+                                    <div class="mt-1.5 flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Luar</span>
+                                        <span id="k1-lux-out" class="font-semibold text-slate-800">-----</span>
+                                    </div>
+                                    <div class="flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Dalam</span>
+                                        <span id="k1-lux-in" class="font-semibold text-orange-700">-----</span>
+                                    </div>
+                                </div>
+
+                                <div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50/40">
+                                    <div class="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                                        <span class="truncate">Inframerah (TSL2591)</span>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <span id="k1-ir-sat-badge" class="hidden text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold" title="Mendekati/mencapai batas saturasi 100ms">SAT!</span>
+                                            <span id="k1-ir-tr" class="font-mono font-semibold text-rose-700">--.-% tr.</span>
+                                        </div>
+                                    </div>
+                                    <div class="mt-1.5 flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Luar</span>
+                                        <span id="k1-ir-out" class="font-semibold text-slate-800">-----</span>
+                                    </div>
+                                    <div class="flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Dalam</span>
+                                        <span id="k1-ir-in" class="font-semibold text-rose-700">-----</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BILIK KACA 2 -->
+                        <div class="rounded-xl border border-blue-200/80 bg-white p-4 shadow-sm space-y-4">
+                            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                                        <h2 class="text-sm font-bold text-slate-900">Bilik Kaca 2</h2>
+                                        <span id="k2-source-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 font-medium">Menunggu Data</span>
+                                        <span id="k2-buf-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">BUF</span>
+                                    </div>
+                                    <div id="disp-spec-b2" class="text-xs text-slate-500 mt-0.5">Kaca Low-E (Uji)</div>
+                                </div>
+                                <div class="text-right text-[10px] font-mono text-slate-500 space-y-0.5">
+                                    <div><span id="k2-time">--:--:--</span> WIB &bull; <span id="k2-sync-age">Belum ada</span></div>
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <span id="k2-seq-badge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">#--</span>
+                                        <span id="k2-rssi-badge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">-- dBm</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="col-span-2 rounded-lg bg-blue-50/50 border border-blue-100 p-3">
+                                    <div class="flex items-baseline justify-between">
+                                        <span class="text-[11px] font-medium text-blue-900">Suhu Udara Dalam (T_dalam)</span>
+                                        <span id="k2-delta-t" class="text-[11px] font-mono font-semibold text-blue-700">--.- °C</span>
+                                    </div>
+                                    <div id="k2-t-in-big" class="text-3xl font-bold font-mono text-blue-700 mt-1 tabular-nums">--.- °C</div>
+                                    <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600 font-mono">
+                                        <span>Luar: <strong id="k2-t-out" class="text-slate-900">--.-°</strong></span>
+                                        <span>Dalam: <strong id="k2-t-in" class="text-slate-900">--.-°</strong></span>
+                                        <span>ΔT: <strong id="k2-t-diff" class="text-slate-900">--.- °C</strong></span>
+                                        <span>τₜ: <strong id="k2-tau-t-val" class="text-blue-700">--.-%</strong></span>
+                                        <span id="k2-tau-t-diff" class="text-emerald-700 font-semibold">--.-% vs B1</span>
+                                    </div>
+                                </div>
+
+                                <div class="rounded-lg border border-slate-200 p-2 flex flex-col items-center justify-center">
+                                    <div class="relative w-16 h-16">
+                                        <canvas id="donut-k2"></canvas>
+                                        <div id="k2-donut-pct" class="absolute inset-0 flex items-center justify-center text-xs font-bold font-mono text-blue-700">--%</div>
+                                    </div>
+                                    <div class="text-[10px] text-slate-500 mt-1 text-center leading-tight">Blokir IR</div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3 text-xs">
+                                <div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50/40">
+                                    <div class="flex items-center justify-between text-[11px] text-slate-500">
+                                        <span>Cahaya Tampak (BH1750)</span>
+                                        <span id="k2-lux-tr" class="font-mono font-semibold text-cyan-700">--.-% tr.</span>
+                                    </div>
+                                    <div class="mt-1.5 flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Luar</span>
+                                        <span id="k2-lux-out" class="font-semibold text-slate-800">-----</span>
+                                    </div>
+                                    <div class="flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Dalam</span>
+                                        <span id="k2-lux-in" class="font-semibold text-cyan-700">-----</span>
+                                    </div>
+                                </div>
+
+                                <div class="rounded-lg border border-slate-200 p-2.5 bg-slate-50/40">
+                                    <div class="flex items-center justify-between gap-1 text-[11px] text-slate-500">
+                                        <span class="truncate">Inframerah (TSL2591)</span>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <span id="k2-ir-sat-badge" class="hidden text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold" title="Mendekati/mencapai batas saturasi 100ms">SAT!</span>
+                                            <span id="k2-ir-tr" class="font-mono font-semibold text-indigo-700">--.-% tr.</span>
+                                        </div>
+                                    </div>
+                                    <div class="mt-1.5 flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Luar</span>
+                                        <span id="k2-ir-out" class="font-semibold text-slate-800">-----</span>
+                                    </div>
+                                    <div class="flex items-baseline justify-between font-mono">
+                                        <span class="text-[11px] text-slate-500">Dalam</span>
+                                        <span id="k2-ir-in" class="font-semibold text-indigo-700">-----</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Geometri Surya & Reduksi Termal (Sub-bab 2.1.2) -->
+                    <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-xs font-bold text-slate-900">Geometri Surya &amp; Reduksi Termal (Sub-bab 2.1.2)</h3>
+                                <p id="sol-chamber-ori" class="text-[11px] text-slate-500">Bilik: Utara (0°)</p>
+                            </div>
+                            <span id="solar-ray-badge" class="text-[11px] px-2.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">Menghitung...</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                            <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                                <div class="text-[10px] text-slate-500">Deklinasi (δ)</div>
+                                <div id="sol-decl" class="font-mono font-bold text-slate-900 mt-0.5">0.00°</div>
+                                <div id="sol-day-n" class="text-[10px] font-mono text-slate-500 mt-0.5">n = 1 | E = 0m</div>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                                <div class="text-[10px] text-slate-500">Sudut Jam (ω)</div>
+                                <div id="sol-omega" class="font-mono font-bold text-slate-900 mt-0.5">ω = 0.0°</div>
+                                <div id="sol-time" class="text-[10px] font-mono text-slate-500 mt-0.5">ST: 12:00 WIB</div>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                                <div class="text-[10px] text-slate-500">Elevasi &amp; Zenith</div>
+                                <div id="sol-elev" class="font-mono font-bold text-slate-900 mt-0.5">αs: 0.0°</div>
+                                <div id="sol-zenith" class="text-[10px] font-mono text-slate-500 mt-0.5">θz: 90.0°</div>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                                <div class="text-[10px] text-slate-500">Azimuth Surya</div>
+                                <div id="sol-az-db" class="font-mono font-bold text-slate-900 mt-0.5">γs: 0.0°</div>
+                                <div id="sol-az-comp" class="text-[10px] font-mono text-slate-500 mt-0.5">Kompas: 180°</div>
+                            </div>
+                            <div class="rounded-lg bg-amber-50/70 border border-amber-200 p-2.5">
+                                <div class="text-[10px] text-amber-800">Sudut Datang (θ)</div>
+                                <div id="sol-incidence" class="font-mono font-bold text-amber-800 text-base mt-0.5">0.0°</div>
+                                <div class="text-[10px] text-amber-700 mt-0.5">Bidang kaca β = 90°</div>
+                            </div>
+                            <div class="rounded-lg bg-emerald-50/70 border border-emerald-200 p-2.5">
+                                <div class="text-[10px] text-emerald-800">Selisih Suhu (B2 − B1)</div>
+                                <div id="thermal-reduksi-val" class="font-mono font-bold text-emerald-800 text-base mt-0.5">--.-- °C</div>
+                                <div id="thermal-tau-comp" class="text-[10px] font-mono text-emerald-700 mt-0.5">Δτₜ: --.-% (B2-B1)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grafik Real-Time -->
+                    <div class="rounded-xl border border-slate-200 bg-white p-4">
+                        <h3 class="text-xs font-bold text-slate-900 mb-3">Grafik Tren Suhu Udara (°C) &amp; Sudut Datang Matahari (θ)</h3>
+                        <div class="h-64 relative">
+                            <canvas id="chart-temp"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="rounded-xl border border-slate-200 bg-white p-4">
+                            <h3 class="text-xs font-bold text-slate-900 mb-3">Grafik Intensitas Cahaya Tampak (lx — BH1750 MTreg=32)</h3>
+                            <div class="h-56 relative">
+                                <canvas id="chart-lux"></canvas>
+                            </div>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 bg-white p-4">
+                            <h3 class="text-xs font-bold text-slate-900 mb-3">Grafik Radiasi Inframerah (Counts — TSL2591)</h3>
+                            <div class="h-56 relative">
+                                <canvas id="chart-ir"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: HISTORY -->
+                <section id="view-history" class="app-view hidden space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
+                            <input id="history-search-input" type="text" oninput="renderHistoryTable()" placeholder="Cari tanggal, jam, suhu, τₜ, θ..." class="w-full max-w-sm px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-blue-600"
+                            />
+                            <span class="text-xs text-slate-500">Total: <strong id="hist-total-count" class="font-mono text-slate-900">0</strong> sampel (menampilkan 100 terbaru)</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs">
+                            <button onclick="exportCSV()" class="px-3 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-medium">Ekspor CSV</button>
+                            <button onclick="clearAllHistoryData()" class="px-3 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-medium">Hapus Riwayat</button>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-white overflow-x-auto">
+                        <table class="w-full text-[11px] text-left whitespace-nowrap">
                             <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
                                 <tr>
-                                    <th class="py-3 px-3 font-medium">Tanggal</th>
-                                    <th class="py-3 px-3 font-medium">Waktu (WIB)</th>
-                                    <th class="py-3 px-3 font-medium">Durasi</th>
-                                    <th class="py-3 px-3 font-medium text-blue-800">τₜ (B1 / B2)</th>
-                                    <th class="py-3 px-3 font-medium text-amber-800">Sudut Datang (θ)</th>
-                                    <th class="py-3 px-3 font-medium">T Luar (°C)</th>
-                                    <th class="py-3 px-3 font-medium text-red-700">T Dalam B1</th>
-                                    <th class="py-3 px-3 font-medium text-blue-700">T Dalam B2</th>
-                                    <th class="py-3 px-3 font-medium">ΔT (B1 / B2)</th>
-                                    <th class="py-3 px-3 font-medium">Lux Dalam (B1 / B2)</th>
-                                    <th class="py-3 px-3 font-medium">IR Dalam (B1 / B2)</th>
+                                    <th class="py-2.5 px-3 font-semibold">Tanggal</th>
+                                    <th class="py-2.5 px-3 font-semibold">Waktu (WIB)</th>
+                                    <th class="py-2.5 px-3 font-semibold">Durasi</th>
+                                    <th class="py-2.5 px-3 font-semibold">τₜ B1 / B2</th>
+                                    <th class="py-2.5 px-3 font-semibold">θ (αs)</th>
+                                    <th class="py-2.5 px-3 font-semibold">T Luar</th>
+                                    <th class="py-2.5 px-3 font-semibold text-red-700">T B1</th>
+                                    <th class="py-2.5 px-3 font-semibold text-blue-700">T B2</th>
+                                    <th class="py-2.5 px-3 font-semibold">ΔT B1 / B2</th>
+                                    <th class="py-2.5 px-3 font-semibold">Lux In B1 / B2</th>
+                                    <th class="py-2.5 px-3 font-semibold">IR In B1 / B2</th>
+                                    <th class="py-2.5 px-3 font-semibold">RSSI / Status</th>
                                 </tr>
                             </thead>
-                            <tbody id="history-tbody" class="divide-y divide-slate-100 font-mono text-[11px]">
+                            <tbody id="history-tbody" class="divide-y divide-slate-100 font-mono">
                                 <tr>
-                                    <td colspan="11" class="py-8 text-center text-slate-400 font-sans">Belum ada data rekaman tersimpan.</td>
+                                    <td colspan="12" class="py-8 text-center text-slate-400 font-sans">Belum ada data sampel.</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                </div>
+                </section>
 
-                <!-- ========================================================= -->
-                <!-- VIEW 3: ANALISIS KOMPARATIF                               -->
-                <!-- ========================================================= -->
-                <div id="view-analytics" class="app-view hidden px-6 lg:px-8 py-5 space-y-5">
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-900">Ringkasan Statistik &amp; Evaluasi Peredaman Termal-Optik</h2>
-                        <p class="text-xs text-slate-500">Agregasi seluruh data rekaman sesi pengujian untuk perbandingan performa kaca konvensional dan kaca Low-E</p>
-                    </div>
-                    <div id="analytics-summary-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
-                    <div id="analytics-detail-table" class="border border-slate-200 rounded-xl p-5 bg-white"></div>
-                </div>
+                <!-- VIEW: ANALYTICS -->
+                <section id="view-analytics" class="app-view hidden space-y-4">
+                    <div id="analytics-summary-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+                    <div id="analytics-detail-table" class="rounded-xl border border-slate-200 bg-white p-4 overflow-x-auto"></div>
+                </section>
 
-                <!-- ========================================================= -->
-                <!-- VIEW 4: LOG PERINGATAN & CATATAN LAPANGAN                 -->
-                <!-- ========================================================= -->
-                <div id="view-alerts" class="app-view hidden px-6 lg:px-8 py-5 space-y-5">
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <div class="border border-slate-200 rounded-xl p-5 space-y-3">
+                <!-- VIEW: ALERTS & MARKERS -->
+                <section id="view-alerts" class="app-view hidden space-y-4">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                             <div class="flex items-center justify-between">
-                                <h2 class="text-sm font-bold text-slate-900">Catatan Kondisi Lapangan (Event Marker)</h2>
-                                <button onclick="openMarkerModal()" class="px-2.5 py-1 rounded bg-blue-600 text-white text-xs font-medium">+ Tambah Catatan</button>
+                                <h3 class="text-xs font-bold text-slate-900">Catatan Kondisi Lapangan</h3>
+                                <button onclick="openMarkerModal()" class="text-[11px] px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-medium hover:bg-blue-100">+ Tambah</button>
                             </div>
                             <div id="markers-list-container" class="space-y-2 text-xs"></div>
                         </div>
 
-                        <div class="border border-slate-200 rounded-xl p-5 space-y-3">
-                            <h2 class="text-sm font-bold text-slate-900">Log Peringatan Termal &amp; Koneksi</h2>
+                        <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                            <h3 class="text-xs font-bold text-slate-900">Log Peringatan Ambang Suhu</h3>
                             <div id="alerts-list-container" class="space-y-2 text-xs"></div>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                <!-- ========================================================= -->
-                <!-- VIEW 5: PENGATURAN SISTEM & PARAMETER SUB-BAB 2.1.2       -->
-                <!-- ========================================================= -->
-                <div id="view-settings" class="app-view hidden px-6 lg:px-8 py-5">
-                    <div class="max-w-3xl space-y-5">
-                        <div>
-                            <h2 class="text-sm font-bold text-slate-900">Konfigurasi Spesimen, Geometri Surya &amp; Kalibrasi Sensor</h2>
-                            <p class="text-xs text-slate-500">Parameter di bawah ini digunakan langsung oleh algoritma Sub-bab 2.1.2 dan tersimpan otomatis di browser</p>
+                <!-- VIEW: SETTINGS -->
+                <section id="view-settings" class="app-view hidden space-y-4">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                        <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3 text-xs">
+                            <h3 class="font-bold text-slate-900">Spesimen &amp; Lokasi Geometri Surya</h3>
+                            <div>
+                                <label class="block text-slate-600 mb-1">Nama Spesimen Bilik Kaca 1</label>
+                                <input id="set-spec-b1" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+                            </div>
+                            <div>
+                                <label class="block text-slate-600 mb-1">Nama Spesimen Bilik Kaca 2</label>
+                                <input id="set-spec-b2" type="text" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white" />
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-slate-600 mb-1">Lintang (°)</label>
+                                    <input id="set-lat" type="number" step="0.0001" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
+                                </div>
+                                <div>
+                                    <label class="block text-slate-600 mb-1">Bujur (° BT)</label>
+                                    <input id="set-lon" type="number" step="0.0001" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
+                                </div>
+                            </div>
+                            <button onclick="useBrowserGPS()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium">Gunakan GPS Browser</button>
+
+                            <div class="pt-2 border-t border-slate-100 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-slate-600">Orientasi Kompas Bidang Kaca (°)</label>
+                                    <span id="set-orientation-preview" class="font-semibold text-blue-700">Utara (0°)</span>
+                                </div>
+                                <input id="set-azimuth-deg" type="number" min="0" max="360" oninput="updateOrientationPreview()" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button onclick="setAzimuthPreset(0)" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">Utara (0°)</button>
+                                    <button onclick="setAzimuthPreset(90)" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">Timur (90°)</button>
+                                    <button onclick="setAzimuthPreset(180)" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">Selatan (180°)</button>
+                                    <button onclick="setAzimuthPreset(270)" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">Barat (270°)</button>
+                                </div>
+                            </div>
                         </div>
 
-                        <div class="border border-slate-200 rounded-xl p-5 space-y-4 text-xs">
-                            <!-- Nama Spesimen -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="rounded-xl border border-slate-200 bg-white p-4 space-y-3 text-xs">
+                            <h3 class="font-bold text-slate-900">Kalibrasi Offset DS18B20, Alarm &amp; Tampilan</h3>
+                            <div class="grid grid-cols-3 gap-2.5">
                                 <div>
-                                    <label for="set-spec-b1" class="block font-medium text-slate-700 mb-1">Nama Spesimen Bilik Kaca 1</label>
-                                    <input type="text" id="set-spec-b1" class="w-full border border-slate-200 rounded-md px-3 py-1.5 text-slate-800 focus:outline-none focus:border-blue-600" />
+                                    <label class="block text-slate-600 mb-1">Offset T Luar (°C)</label>
+                                    <input id="set-off-tout" type="number" step="0.05" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
                                 </div>
                                 <div>
-                                    <label for="set-spec-b2" class="block font-medium text-slate-700 mb-1">Nama Spesimen Bilik Kaca 2</label>
-                                    <input type="text" id="set-spec-b2" class="w-full border border-slate-200 rounded-md px-3 py-1.5 text-slate-800 focus:outline-none focus:border-blue-600" />
+                                    <label class="block text-slate-600 mb-1">Offset T B1 (°C)</label>
+                                    <input id="set-off-tb1" type="number" step="0.05" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
+                                </div>
+                                <div>
+                                    <label class="block text-slate-600 mb-1">Offset T B2 (°C)</label>
+                                    <input id="set-off-tb2" type="number" step="0.05" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
                                 </div>
                             </div>
 
-                            <!-- Konstanta Geometri Surya (Sub-bab 2.1.2.c) -->
-                            <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="font-semibold text-slate-800">Konstanta Geometri Surya (Sub-bab 2.1.2.c — Duffie &amp; Beckman)</span>
-                                    <button type="button" onclick="useBrowserGPS()" class="text-[11px] text-blue-600 hover:underline font-medium">Ambil Koordinat GPS</button>
-                                </div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div>
-                                        <label for="set-lat" class="block text-[11px] text-slate-600 mb-1">Garis Lintang φ (°) — Default UNAND Padang</label>
-                                        <input type="number" step="0.0001" id="set-lat" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono bg-white text-slate-800 focus:outline-none focus:border-blue-600" />
-                                    </div>
-                                    <div>
-                                        <label for="set-lon" class="block text-[11px] text-slate-600 mb-1">Garis Bujur L_loc (° BT) — L_st WIB = 105°</label>
-                                        <input type="number" step="0.0001" id="set-lon" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono bg-white text-slate-800 focus:outline-none focus:border-blue-600" />
-                                    </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-slate-600 mb-1">Ambang Waspada (°C)</label>
+                                    <input id="set-temp-warn" type="number" step="0.5" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
                                 </div>
                                 <div>
-                                    <div class="flex items-center justify-between mb-1">
-                                        <label for="set-azimuth-deg" class="text-[11px] text-slate-600">Arah Hadap Kaca Bilik Uji / Azimut Kompas (0°–360°, β = 90° vertikal)</label>
-                                        <span id="set-orientation-preview" class="text-[11px] font-semibold text-blue-700">Timur (90°)</span>
-                                    </div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <input type="number" min="0" max="360" id="set-azimuth-deg" oninput="updateOrientationPreview()" class="w-28 border border-slate-200 rounded-md px-2.5 py-1.5 font-mono bg-white text-slate-800 focus:outline-none focus:border-blue-600" />
-                                        <div class="flex flex-wrap gap-1 text-[11px]">
-                                            <button type="button" onclick="setAzimuthPreset(0)" class="px-2.5 py-1 rounded bg-white hover:bg-blue-50 text-slate-700 border border-slate-200">Utara (0°)</button>
-                                            <button type="button" onclick="setAzimuthPreset(90)" class="px-2.5 py-1 rounded bg-white hover:bg-blue-50 text-slate-700 border border-slate-200">Timur (90°)</button>
-                                            <button type="button" onclick="setAzimuthPreset(180)" class="px-2.5 py-1 rounded bg-white hover:bg-blue-50 text-slate-700 border border-slate-200">Selatan (180°)</button>
-                                            <button type="button" onclick="setAzimuthPreset(270)" class="px-2.5 py-1 rounded bg-white hover:bg-blue-50 text-slate-700 border border-slate-200">Barat (270°)</button>
-                                        </div>
-                                    </div>
+                                    <label class="block text-slate-600 mb-1">Ambang Kritis (°C)</label>
+                                    <input id="set-temp-crit" type="number" step="0.5" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
                                 </div>
                             </div>
 
-                            <!-- Koreksi Offset Kalibrasi Suhu (Sub-bab 2.1.2.a) -->
-                            <div class="p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-2.5">
-                                <span class="block font-semibold text-slate-800">Koreksi Offset Kalibrasi Suhu DS18B20 (°C) — Sub-bab 2.1.2.a</span>
-                                <p class="text-[11px] text-slate-500">Persamaan: T_terkoreksi = T_mentah + offset. Biarkan 0.0 jika nilai dari ESP32 sudah dikalibrasi.</p>
-                                <div class="grid grid-cols-3 gap-3">
-                                    <div>
-                                        <label for="set-off-tout" class="block text-[11px] text-slate-600 mb-1">Offset T_luar (°C)</label>
-                                        <input type="number" step="0.1" id="set-off-tout" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono bg-white text-slate-800" />
-                                    </div>
-                                    <div>
-                                        <label for="set-off-tb1" class="block text-[11px] text-slate-600 mb-1">Offset T_dalam B1 (°C)</label>
-                                        <input type="number" step="0.1" id="set-off-tb1" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono bg-white text-slate-800" />
-                                    </div>
-                                    <div>
-                                        <label for="set-off-tb2" class="block text-[11px] text-slate-600 mb-1">Offset T_dalam B2 (°C)</label>
-                                        <input type="number" step="0.1" id="set-off-tb2" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono bg-white text-slate-800" />
-                                    </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-slate-600 mb-1">Interval Simulasi (dtk)</label>
+                                    <input id="set-sync-sec" type="number" min="1" max="600" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
+                                    <p class="text-[10px] text-slate-400 mt-1">Mode live mengikuti ESP32 (60 dtk).</p>
+                                </div>
+                                <div>
+                                    <label class="block text-slate-600 mb-1">Maks. Titik Grafik</label>
+                                    <input id="set-max-points" type="number" min="10" max="500" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono bg-white" />
                                 </div>
                             </div>
 
-                            <!-- Ambang Alarm & Interval Sampling -->
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                <div>
-                                    <label for="set-temp-warn" class="block text-[11px] text-slate-600 mb-1">Suhu Waspada (°C)</label>
-                                    <input type="number" step="0.5" id="set-temp-warn" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono text-slate-800" />
-                                </div>
-                                <div>
-                                    <label for="set-temp-crit" class="block text-[11px] text-slate-600 mb-1">Suhu Kritis (°C)</label>
-                                    <input type="number" step="0.5" id="set-temp-crit" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono text-slate-800" />
-                                </div>
-                                <div>
-                                    <label for="set-sync-sec" class="block text-[11px] text-slate-600 mb-1">Interval Rekam (dtk)</label>
-                                    <input type="number" min="1" max="60" id="set-sync-sec" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono text-slate-800" />
-                                </div>
-                                <div>
-                                    <label for="set-max-points" class="block text-[11px] text-slate-600 mb-1">Titik Grafik Maks</label>
-                                    <input type="number" min="10" max="120" id="set-max-points" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 font-mono text-slate-800" />
-                                </div>
-                            </div>
-
-                            <div class="pt-2 flex items-center justify-end gap-2">
-                                <button onclick="saveAppSettings()" class="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium transition">Simpan Pengaturan</button>
+                            <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                                <button onclick="saveAppSettings()" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">Simpan Pengaturan</button>
+                                <button onclick="resetSessionClockOnly()" class="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium">Reset Timer Sesi</button>
                             </div>
                         </div>
                     </div>
-                </div>
-
+                </section>
             </main>
-
-            <!-- FOOTER INSTITUSI BAWAH -->
-            <footer class="px-6 lg:px-8 py-2.5 border-t border-slate-200/90 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 shrink-0">
-                <span>Departemen Teknik Elektro — Fakultas Teknik Universitas Andalas</span>
-                <span>Sistem Akuisisi Data IoT Radiasi Surya &amp; Karakteristik Termal Kaca</span>
-            </footer>
         </div>
     </div>
 
-    <!-- MODAL CATAT KONDISI LAPANGAN (EVENT MARKER) -->
-    <div id="marker-modal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-xl border border-slate-200 max-w-md w-full p-5 space-y-4 shadow-xl text-xs">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-bold text-sm text-slate-900">Catat Kondisi Cuaca / Lapangan</h3>
-                <button onclick="closeMarkerModal()" class="text-slate-400 hover:text-slate-700 text-base font-bold">&times;</button>
+    <!-- Modal Cetak PDF -->
+    <div id="print-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Cetak Laporan Grafik (A4 PDF)</h3>
+                <button onclick="closePrintModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
             </div>
-            <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                    <label for="marker-category" class="block font-medium text-slate-700 mb-1">Kategori Kondisi</label>
-                    <select id="marker-category" class="w-full border border-slate-200 rounded-md px-3 py-1.5 text-slate-800">
-                        <option value="Cerah Terik">Cerah Terik (Radiasi Langsung)</option>
-                        <option value="Berawan Sebagian">Berawan Sebagian</option>
-                        <option value="Mendung / Hujan">Mendung / Hujan</option>
-                        <option value="Kalibrasi / Penyesuaian Bilik">Kalibrasi / Penyesuaian Bilik</option>
-                    </select>
+                    <label class="block text-slate-600 mb-1">Tanggal Mulai</label>
+                    <input id="print-date-start" type="date" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
                 </div>
                 <div>
-                    <label for="marker-note" class="block font-medium text-slate-700 mb-1">Keterangan Tambahan</label>
-                    <input type="text" id="marker-note" placeholder="Contoh: Awan tebal menutupi matahari selama 5 menit" class="w-full border border-slate-200 rounded-md px-3 py-1.5 text-slate-800" />
+                    <label class="block text-slate-600 mb-1">Tanggal Akhir</label>
+                    <input id="print-date-end" type="date" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
                 </div>
             </div>
-            <div class="flex justify-end gap-2 pt-2">
-                <button onclick="closeMarkerModal()" class="px-3 py-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50">Batal</button>
-                <button onclick="saveEventMarker()" class="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium">Simpan Penanda</button>
+            <p class="text-[11px] text-slate-500">Grafik akan dirender ulang sesuai rentang tanggal yang dipilih lengkap dengan kop Unand &amp; Kampus Merdeka.</p>
+            <div class="flex justify-end gap-2 text-xs">
+                <button onclick="closePrintModal()" class="px-3 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Batal</button>
+                <button onclick="executePrintCharts()" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">Cetak / Simpan PDF</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL CETAK GRAFIK & LAPORAN -->
-    <div id="print-modal" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-xl border border-slate-200 max-w-md w-full p-5 space-y-4 shadow-xl text-xs">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-bold text-sm text-slate-900">Cetak Laporan Grafik &amp; Geometri Surya</h3>
-                <button onclick="closePrintModal()" class="text-slate-400 hover:text-slate-700 text-base font-bold">&times;</button>
+    <!-- Modal Catatan Lapangan -->
+    <div id="marker-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Tambah Catatan Kondisi Lapangan</h3>
+                <button onclick="closeMarkerModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-3 text-xs">
                 <div>
-                    <label for="print-date-start" class="block font-medium text-slate-700 mb-1">Tanggal Mulai</label>
-                    <input type="date" id="print-date-start" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-800" />
+                    <label class="block text-slate-600 mb-1">Kategori Kondisi</label>
+                    <select id="marker-category" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white">
+            <option value="Cerah Terik">Cerah Terik</option>
+            <option value="Berawan Sebagian">Berawan Sebagian</option>
+            <option value="Mendung / Hujan">Mendung / Hujan</option>
+            <option value="Kalibrasi / Pengecekan Sensor">Kalibrasi / Pengecekan Sensor</option>
+            <option value="Perubahan Posisi Bilik">Perubahan Posisi Bilik</option>
+            <option value="Catatan Umum">Catatan Umum</option>
+          </select>
                 </div>
                 <div>
-                    <label for="print-date-end" class="block font-medium text-slate-700 mb-1">Tanggal Akhir</label>
-                    <input type="date" id="print-date-end" class="w-full border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-800" />
+                    <label class="block text-slate-600 mb-1">Detail Catatan</label>
+                    <textarea id="marker-note" rows="3" placeholder="Contoh: Awan tebal melintas 5 menit, sudut bilik tetap menghadap Utara..." class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></textarea>
                 </div>
             </div>
-            <p class="text-[11px] text-slate-500">Laporan akan mencakup ringkasan statistik termal (ΔT, τₜ), sudut datang matahari (θ), dan snapshot ketiga grafik.</p>
-            <div class="flex justify-end gap-2 pt-2">
-                <button onclick="closePrintModal()" class="px-3 py-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50">Batal</button>
-                <button onclick="executePrintCharts()" class="px-3.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white font-medium">Cetak Sekarang (PDF)</button>
+            <div class="flex justify-end gap-2 text-xs">
+                <button onclick="closeMarkerModal()" class="px-3 py-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Batal</button>
+                <button onclick="saveEventMarker()" class="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">Simpan Catatan</button>
             </div>
         </div>
     </div>
 
-    <!-- CONTAINER LAPORAN CETAK A4 -->
+    <!-- Container Khusus Cetak A4 -->
     <div id="print-report-container" class="hidden"></div>
 
-    <!-- CONTAINER TOAST NOTIFIKASI NON-BLOCKING -->
-    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- URUTAN PEMUATAN MODUL JAVASCRIPT -->
+    <!-- Urutan Muat Script -->
     <script src="js/config.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/charts.js"></script>

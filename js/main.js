@@ -67,7 +67,7 @@ function updateLiveClock() {
     const now = new Date();
     const clockEl = document.getElementById("sidebar-clock");
     if (clockEl) {
-        clockEl.innerText = now.toLocaleTimeString("id-ID", { hour12: false });
+        clockEl.innerText = formatClockWIB(now.getTime());
     }
 
     const timerEl = document.getElementById("elapsed-timer");
@@ -75,7 +75,7 @@ function updateLiveClock() {
         timerEl.innerText = formatDuration(now.getTime() - sessionStartMs);
     }
 
-    // Perbarui parameter Sub-bab 2.1.2 setiap detik
+    updateSyncStatusEachSecond(now.getTime());
     updateSubBab212Panel(now);
 }
 
@@ -91,17 +91,18 @@ document.addEventListener("DOMContentLoaded", () => {
     initMqttConnection();
     updateLiveClock();
 
-    // Siklus jam lokal & kalkulasi geometri surya setiap 1 detik
+    // Siklus jam WIB, umur sinkronisasi & kalkulasi geometri surya setiap 1 detik
     setInterval(updateLiveClock, 1000);
 
-    // Siklus simulasi sensor & pencatatan sampel berkala
+    // Siklus simulasi sensor & pencatatan sampel berkala (hanya saat mode simulasi aktif)
     let tickCounter = 0;
     setInterval(() => {
+        if (!simulationEnabled) return;
         stepSimulationData();
         tickCounter++;
         if (tickCounter >= APP_SETTINGS.syncIntervalSec) {
             tickCounter = 0;
-            recordSynchronizedSample();
+            recordSimulationSample();
         }
     }, 1000);
 });

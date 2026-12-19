@@ -1,95 +1,151 @@
 /* ==========================================================
-   PENYIMPANAN LOKAL (LOCALSTORAGE) & EKSPOR CSV
+   PENYIMPANAN LOKAL (LOCALSTORAGE) & EKSPOR CSV (UTF-8 BOM)
    ========================================================== */
-
-function persistAllData() {
-    try {
-        localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(historyRecords.slice(-MAX_STORED_RECORDS)));
-        localStorage.setItem(STORAGE_KEYS.markers, JSON.stringify(eventMarkers.slice(-200)));
-        localStorage.setItem(STORAGE_KEYS.alerts, JSON.stringify(alertLogs.slice(-200)));
-    } catch (err) {
-        console.warn("Gagal menyimpan ke localStorage:", err);
-    }
-}
 
 function loadPersistedData() {
     try {
         const rawHist = localStorage.getItem(STORAGE_KEYS.history);
+        historyRecords = rawHist ? JSON.parse(rawHist) : [];
+        if (!Array.isArray(historyRecords)) historyRecords = [];
+        historyRecords.sort((a, b) => (a.tsMs || 0) - (b.tsMs || 0));
+    } catch (e) {
+        console.warn("Gagal memuat riwayat lokal:", e);
+        historyRecords = [];
+    }
+
+    try {
         const rawMarkers = localStorage.getItem(STORAGE_KEYS.markers);
+        eventMarkers = rawMarkers ? JSON.parse(rawMarkers) : [];
+        if (!Array.isArray(eventMarkers)) eventMarkers = [];
+    } catch (e) {
+        eventMarkers = [];
+    }
+
+    try {
         const rawAlerts = localStorage.getItem(STORAGE_KEYS.alerts);
+        alertLogs = rawAlerts ? JSON.parse(rawAlerts) : [];
+        if (!Array.isArray(alertLogs)) alertLogs = [];
+    } catch (e) {
+        alertLogs = [];
+    }
 
-        if (rawHist) {
-            const parsed = JSON.parse(rawHist);
-            if (Array.isArray(parsed)) {
-                historyRecords = parsed;
-                csvLogs = [];
-                for (const r of historyRecords) {
-                    const sol = r.solar || calculateSolarGeometry(new Date(r.tsMs));
-                    const th1 = r.th1 || calculateThermalMetrics(r.k1.t_out, r.k1.t_in, APP_SETTINGS.offsetTOut, APP_SETTINGS.offsetTB1);
-                    const th2 = r.th2 || calculateThermalMetrics(r.k2.t_out, r.k2.t_in, APP_SETTINGS.offsetTOut, APP_SETTINGS.offsetTB2);
-                    r.solar = sol;
-                    r.th1 = th1;
-                    r.th2 = th2;
-
-                    csvLogs.push([
-                        r.dateISO, r.time, r.elapsed,
-                        sol.declination, sol.hourAngle, sol.zenith, sol.elevation, sol.solarAzimuthDB, sol.incidenceAngle,
-                        th1.tLuar, th1.tDalam, th1.deltaT, th1.tauT, r.k1.lux_out, r.k1.lux_in, r.k1.ir_out, r.k1.ir_in,
-                        th2.tLuar, th2.tDalam, th2.deltaT, th2.tauT, r.k2.lux_out, r.k2.lux_in, r.k2.ir_out, r.k2.ir_in
-                    ]);
-                }
-            }
+    const savedStart = Number(localStorage.getItem(STORAGE_KEYS.sessionStart));
+    if (Number.isFinite(savedStart) && savedStart > 0) {
+        sessionStartMs = savedStart;
+    } else {
+        sessionStartMs = Date.now();
+        try {
+            localStorage.setItem(STORAGE_KEYS.sessionStart, String(sessionStartMs));
+        } catch (e) {
+            console.warn("Lewati simpan sessionStart:", e);
         }
-        if (rawMarkers) {
-            const parsedM = JSON.parse(rawMarkers);
-            if (Array.isArray(parsedM)) eventMarkers = parsedM;
-        }
-        if (rawAlerts) {
-            const parsedA = JSON.parse(rawAlerts);
-            if (Array.isArray(parsedA)) alertLogs = parsedA;
-        }
-    } catch (err) {
-        console.warn("Gagal memuat data dari localStorage:", err);
     }
 }
 
+function persistAllData() {
+    try {
+        localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(historyRecords));
+        localStorage.setItem(STORAGE_KEYS.markers, JSON.stringify(eventMarkers));
+        localStorage.setItem(STORAGE_KEYS.alerts, JSON.stringify(alertLogs));
+    } catch (e) {
+        if (e && (e.name === "QuotaExceededError" || e.code === 22)) {
+            const dropCount = Math.min(100, Math.floor(historyRecords.length / 4));
+            if (dropCount > 0) {
+                historyRecords.splice(0, dropCount);
+                try {
+                    localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(historyRecords));
+                    if (typeof showToast === "function") {
+                        showToast("Memori browser penuh: " + dropCount + " rekaman tertua diringkas otomatis.", "warning");
+                    }
+                } catch (retryErr) {
+                    console.warn("Tetap gagal menyimpan ke localStorage:", retryErr);
+                }
+            }
+        } else {
+            console.warn("Gagal menyimpan data ke localStorage:", e);
+        }
+    }
+}
+
+function escapeCsvCell(val) {
+    if (val === null || val === undefined) return "";
+    const str = String(val);
+    if (/[",\r\n]/.test(str)) {
+        return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+}
+
 function exportCSV() {
-    if (csvLogs.length === 0) {
-        showToast("Belum ada data rekaman untuk diekspor.", "warning");
+    if (historyRecords.length === 0) {
+        if (typeof showToast === "function") {
+            showToast("Belum ada data untuk diekspor ke CSV.", "warning");
+        }
         return;
     }
 
-    const metaLine = `# Spesimen B1: ${APP_SETTINGS.specimen1} | Spesimen B2: ${APP_SETTINGS.specimen2} | Lokasi: (${APP_SETTINGS.latitude}, ${APP_SETTINGS.longitude}) | Arah Bilik: ${formatOrientationText(APP_SETTINGS.azimuthDeg)}\n`;
-    const header = "Tanggal,Waktu_WIB,Durasi_Sesi,Deklinasi_Deg,Sudut_Jam_Deg,Zenit_Deg,Elevasi_Deg,Azimut_Matahari_DB_Deg,Sudut_Datang_Deg,K1_T_Out,K1_T_In,K1_DeltaT,K1_TauT_Pct,K1_Lux_Out,K1_Lux_In,K1_IR_Out,K1_IR_In,K2_T_Out,K2_T_In,K2_DeltaT,K2_TauT_Pct,K2_Lux_Out,K2_Lux_In,K2_IR_Out,K2_IR_In\n";
-    const rows = csvLogs.map((row) => row.join(",")).join("\n");
+    const headers = [
+        "Tanggal", "Waktu_WIB", "Durasi",
+        "Deklinasi_deg", "Sudut_Jam_deg", "Zenith_deg", "Elevasi_deg", "Azimuth_DB_deg", "Sudut_Datang_deg",
+        "Seq_B1", "RSSI_B1_dBm", "TS_ESP_B1", "Buffer_B1",
+        "T_Luar_B1_C", "T_Dalam_B1_C", "Delta_T_B1_C", "Tau_T_B1_pct",
+        "Lux_Luar_B1", "Lux_Dalam_B1", "IR_Luar_B1", "IR_Dalam_B1",
+        "Seq_B2", "RSSI_B2_dBm", "TS_ESP_B2", "Buffer_B2",
+        "T_Luar_B2_C", "T_Dalam_B2_C", "Delta_T_B2_C", "Tau_T_B2_pct",
+        "Lux_Luar_B2", "Lux_Dalam_B2", "IR_Luar_B2", "IR_Dalam_B2"
+    ];
 
-    const blob = new Blob([metaLine + header + rows], { type: "text/csv;charset=utf-8;" });
+    const rows = [headers.join(",")];
+    historyRecords.forEach((r) => {
+        const sol = r.solar || calculateSolarGeometry(new Date(r.tsMs));
+        const k1 = r.k1 || {};
+        const k2 = r.k2 || {};
+        const th1 = r.th1 || calculateThermalMetrics(k1.t_out, k1.t_in);
+        const th2 = r.th2 || calculateThermalMetrics(k2.t_out, k2.t_in);
+
+        const row = [
+            r.dateISO, r.time, r.elapsed,
+            sol.declination, sol.hourAngle, sol.zenith, sol.elevation, sol.solarAzimuthDB, sol.incidenceAngle,
+            k1.seq, k1.rssi, k1.tsIso, r.k1 ? (k1.buffered ? "YA" : "TIDAK") : "",
+            th1.tLuar, th1.tDalam, th1.deltaT, th1.tauT,
+            k1.lux_out, k1.lux_in, k1.ir_out, k1.ir_in,
+            k2.seq, k2.rssi, k2.tsIso, r.k2 ? (k2.buffered ? "YA" : "TIDAK") : "",
+            th2.tLuar, th2.tDalam, th2.deltaT, th2.tauT,
+            k2.lux_out, k2.lux_in, k2.ir_out, k2.ir_in
+        ];
+        rows.push(row.map(escapeCsvCell).join(","));
+    });
+
+    const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Monitoring_Kaca_UNAND_${toLocalDateISO()}.csv`;
+    a.download = "Monitoring_Kaca_Unand_" + toLocalDateISO() + ".csv";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    showToast(`Berhasil mengunduh ${csvLogs.length} baris data CSV.`, "success");
+    if (typeof showToast === "function") {
+        showToast("Berhasil mengekspor " + historyRecords.length + " sampel ke CSV.", "success");
+    }
 }
 
-function clearAllStoredData() {
-    if (!confirm("Hapus seluruh riwayat pengukuran, penanda lapangan, dan log peringatan dari browser?")) return;
-    historyRecords = [];
-    csvLogs = [];
-    eventMarkers = [];
-    alertLogs = [];
-    localStorage.removeItem(STORAGE_KEYS.history);
-    localStorage.removeItem(STORAGE_KEYS.markers);
-    localStorage.removeItem(STORAGE_KEYS.alerts);
+function clearAllHistoryData() {
+    if (historyRecords.length === 0) {
+        if (typeof showToast === "function") showToast("Riwayat data sudah kosong.", "info");
+        return;
+    }
+    if (!confirm("Hapus seluruh " + historyRecords.length + " sampel riwayat pengukuran? Ekspor CSV terlebih dahulu jika diperlukan.")) {
+        return;
+    }
 
-    updateCountersUI();
-    refreshDashboardCharts();
-    renderHistoryTable();
-    renderAnalyticsView();
-    renderAlertsView();
-    showToast("Seluruh data penyimpanan lokal berhasil dibersihkan.", "info");
+    historyRecords = [];
+    persistAllData();
+
+    if (typeof updateCountersUI === "function") updateCountersUI();
+    if (typeof refreshDashboardCharts === "function") refreshDashboardCharts();
+    if (typeof renderHistoryTable === "function") renderHistoryTable();
+    if (typeof renderAnalyticsView === "function") renderAnalyticsView();
+    if (typeof showToast === "function") showToast("Riwayat data berhasil dikosongkan.", "success");
 }
