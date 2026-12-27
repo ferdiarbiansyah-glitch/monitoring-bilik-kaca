@@ -36,7 +36,7 @@ function readNumSetting(key, fallback) {
 
 const APP_SETTINGS = {
     specimen1: localStorage.getItem("unand_spec_b1") || "Kaca Konvensional (Clear 5 mm)",
-    specimen2: localStorage.getItem("unand_spec_b2") || "Kaca Low-E (Uji)",
+    specimen2: localStorage.getItem("unand_spec_b2") || "Kaca Hitam 5 mm",
     latitude: readNumSetting("unand_lat", -0.9145), // Kampus Unand Limau Manis, Padang
     longitude: readNumSetting("unand_lon", 100.4606),
     azimuthDeg: readNumSetting("unand_azimuth_deg", 0), // 0° Utara, 90° Timur, 180° Selatan, 270° Barat
